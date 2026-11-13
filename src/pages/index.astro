@@ -33,6 +33,41 @@ import { socials } from '../data/socials';
       <div class="characters-grid" id="characters-grid" role="list">
         {characters.map((char) => <CharCard char={char} />)}
       </div>
+
+      <div class="latest-production__divider" aria-hidden="true">
+        <span></span><i></i><span></span>
+      </div>
+
+      <div class="latest-production">
+        <div class="latest-production__head">
+          <span class="latest-production__badge">Nowość</span>
+        </div>
+        <div class="latest-production__video">
+          <iframe
+            src="https://www.youtube.com/embed/1HQsZm9FxkU?enablejsapi=1"
+            title="ADVENTURES OF QUILBERT QUAIL: PILOT"
+            loading="lazy"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowfullscreen
+          ></iframe>
+        </div>
+        <div class="latest-production__info">
+          <p class="latest-production__title">ADVENTURES OF QUILBERT QUAIL: PILOT</p>
+          <p class="latest-production__role">Rola: <strong>Mujoob</strong></p>
+          <p class="latest-production__role">
+            Sceny z moim udziałem:
+            <a href="https://youtu.be/1HQsZm9FxkU?t=298" class="scene-link" data-seek="298">4:58</a>
+          </p>
+        </div>
+        <div class="char-modal__audio-track-note latest-production__note">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="12" y1="8" x2="12" y2="12"/>
+            <line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+          W ustawieniach wideo przełącz ścieżkę dźwiękową na język polski.
+        </div>
+      </div>
     </div>
   </section>
 
@@ -337,6 +372,21 @@ import { socials } from '../data/socials';
       currentPlayer.resetUI();
       currentPlayer = null;
     }
+  });
+
+  // ── SCENY Z FILMU — przewijanie osadzonego YouTube ────────────────────────────
+  document.querySelectorAll<HTMLAnchorElement>('.scene-link').forEach((link) => {
+    link.addEventListener('click', (e) => {
+      const iframe = document.querySelector<HTMLIFrameElement>('.latest-production__video iframe');
+      if (!iframe?.contentWindow) return; // fallback: otwórz link normalnie
+      e.preventDefault();
+      const sec = Number(link.dataset.seek);
+      const send = (func: string, args: unknown[] = []) =>
+        iframe.contentWindow!.postMessage(JSON.stringify({ event: 'command', func, args }), '*');
+      send('seekTo', [sec, true]);
+      send('playVideo');
+      iframe.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
   });
 
   // ── SCROLL REVEAL ─────────────────────────────────────────────────────────────

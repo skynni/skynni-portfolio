@@ -1,4 +1,4 @@
-@import "tailwindcss";
+﻿@import "tailwindcss";
 
 /* ===========================
    DESIGN TOKENS
@@ -2018,4 +2018,22 @@ html.dark .theme-toggle .icon-sun {
 html.dark .theme-toggle .icon-moon {
   display: none;
 }
+
+/* ── Najnowsza produkcja ── */
+.latest-production__divider { display: flex; align-items: center; gap: 1rem; max-width: 720px; margin: calc(var(--space-xl) * 1.5) auto var(--space-lg); }
+.latest-production__divider span { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--c-border-strong), transparent); }
+.latest-production__divider i { width: 8px; height: 8px; border-radius: 50%; background: var(--c-ink-subtle); }
+.latest-production { max-width: 760px; margin: 0 auto; padding: var(--space-md); background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); }
+.latest-production__head { display: flex; align-items: center; gap: 0.75rem; margin-bottom: var(--space-sm); }
+.latest-production__badge { padding: 0.25rem 0.75rem; border-radius: var(--radius-pill); background: var(--c-accent); color: var(--c-bg); font-size: 0.7rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; }
+.latest-production__heading { margin: 0 auto var(--space-md); text-align: center; font-family: var(--font-display); font-size: 1.5rem; font-weight: 400; color: var(--c-ink-primary); }
+.latest-production__video { position: relative; aspect-ratio: 16 / 9; border-radius: var(--radius-md); overflow: hidden; background: #000; }
+.latest-production__video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.latest-production__info { margin-top: var(--space-sm); padding: 0 0.25rem; text-align: left; }
+.latest-production__title { margin: 0; font-weight: 600; letter-spacing: 0.02em; color: var(--c-ink-primary); }
+.latest-production__role { margin: 0.25rem 0 0; color: var(--c-ink-muted); font-size: 0.95rem; }
+.latest-production__role strong { color: var(--c-ink-secondary); }
+.scene-link + .scene-link { margin-left: 0.5rem; }
+.scene-link { display: inline-block; padding: 0.1rem 0.65rem; border-radius: var(--radius-pill); background: var(--c-accent-light); border: 1px solid var(--c-border-strong); color: var(--c-ink-primary); font-weight: 600; font-size: 0.9em; text-decoration: none; cursor: pointer; transition: background var(--dur-fast), color var(--dur-fast), transform var(--dur-fast); }
+.scene-link:hover { background: var(--c-accent); color: var(--c-bg); transform: translateY(-1px); }
 
