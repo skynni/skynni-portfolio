@@ -1,32 +1,26 @@
-# Damian „skynni" Pająk — Portfolio
+# Damian "skynni" Pająk | Portfolio
 
 **Aktor głosowy · Lektor · Wokalista**  
 [skynni.pl](https://skynni.pl) &nbsp;·&nbsp; skynni.poczta@gmail.com
 
 ---
 
-Cześć! Jestem Damian, w sieci znany jako **skynni**. Zajmuję się aktorstwem głosowym, lektorstwem i śpiewem. Użyczam głosu postaciom w projektach fandubbingowych i oficjalnych produkcjach, nagrywam materiały lektorskie dla firm oraz tworzę polskie covery piosenek.
-
----
+Cześć! Jestem Damian, w sieci znany jako **skynni**. Użyczam głosu postaciom w projektach fandubbingowych i oficjalnych produkcjach, realizuję nagrania lektorskie dla firm oraz tworzę polskie covery piosenek.
 
 ## Co robię
 
-**Dubbing & Fandubbing**  
-Użyczałem głosu postaciom takim jak: Morpheus (Sunny Side Down — **oficjalny dubbing**), Nedward (Office Place — **oficjalny dubbing**), Gojo Satoru (Jujutsu Kaisen), Valentino (Hazbin Hotel), Tails (Sonic the Hedgehog), Mordecai (Lackadaisy) i wiele innych.
+**Dubbing i fandubbing**  
+W **oficjalnym dubbingu** zagrałem role Morpheusa (Sunny Side Down) i Nedwarda (Office Place). W projektach fandubbingowych użyczałem głosu m.in. postaciom takim jak Gojo Satoru (Jujutsu Kaisen), Valentino (Hazbin Hotel), Tails (Sonic the Hedgehog) oraz Mordecai (Lackadaisy).
 
 **Lektorstwo**  
-Nagrania reklam, szkoleń e-learningowych, polskiego lektora oraz audycji radiowych. Jestem również reporterem radiowym w **[Radiu 1.7](https://radio17.pl)**.
+Realizuję nagrania lektorskie do spotów reklamowych, szkoleń e-learningowych, audycji radiowych oraz ścieżek z polskim lektorem. Jestem również reporterem radiowym w [Radiu 1.7](https://radio17.pl).
 
 **Muzyka**  
-Polskie covery piosenek z musicali animowanych dostępne na Spotify i YouTube.
+Nagrywam polskie covery piosenek z musicali animowanych, które są dostępne na Spotify i YouTube.
 
----
+## Zawartość strony
 
-## Co znajdziesz na stronie
-
-Na [skynni.pl](https://skynni.pl) znajdziesz pełne portfolio podzielone na cztery sekcje. W sekcji **Dubbing** możesz odsłuchać próbki głosowe i obejrzeć materiały wideo dla każdej z postaci. Sekcja **Muzyka** prezentuje polskie covery piosenek z musicali animowanych. W **Lektorstwie** znajdziesz próbki nagrań różnych typów — od reklam, przez e-learning, po audycje radiowe. Przez **Kontakt** możesz dotrzeć do mnie bezpośrednio mailowo lub przez media społecznościowe.
-
----
+Na [skynni.pl](https://skynni.pl) udostępniam pełne portfolio podzielone na cztery sekcje. W sekcji **Dubbing** odsłuchasz próbki głosowe i obejrzysz materiały wideo przypisane do konkretnych postaci, a w **Muzyce** posłuchasz polskich coverów piosenek z musicali animowanych. W **Lektorstwie** są próbki nagrań do spotów reklamowych, e-learningu oraz audycji radiowych, natomiast przez **Kontakt** napiszesz do mnie mailowo lub w mediach społecznościowych.
 
 ## Znajdziesz mnie tutaj
 
@@ -46,5 +40,5 @@ Na [skynni.pl](https://skynni.pl) znajdziesz pełne portfolio podzielone na czte
 
 ---
 
-*© 2026 Damian „skynni" Pająk*
+*© 2026 Damian "skynni" Pająk*
 
