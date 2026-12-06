@@ -6,6 +6,8 @@
     "dev": "astro dev",
     "start": "astro dev",
     "build": "astro build",
+    "check": "astro check",
+    "check:assets": "node scripts/check-assets.mjs",
     "preview": "astro preview",
     "astro": "astro"
   },
@@ -13,10 +15,6 @@
     "@astrojs/check": "^0.9.10",
     "astro": "^5.7.0",
     "typescript": "^5.9.3"
-  },
-  "devDependencies": {
-    "@tailwindcss/vite": "^4.1.0",
-    "tailwindcss": "^4.1.0"
   },
   "allowScripts": {
     "esbuild@0.25.12": true,

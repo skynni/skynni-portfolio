@@ -3,6 +3,8 @@ name: Deploy Astro to GitHub Pages
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -17,7 +19,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build Astro
+    name: Check & Build Astro
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -29,25 +31,32 @@ jobs:
           node-version: "22"
           cache: "npm"
 
-      - name: Setup GitHub Pages
-        id: pages
-        uses: actions/configure-pages@v5
-
       - name: Install dependencies
         run: npm ci
 
+      - name: Type check (Astro)
+        run: npm run check
+
+      - name: Check assets and sitemap consistency
+        run: npm run check:assets
+
       - name: Build with Astro
         run: npm run build
-        env:
-          SITE: ${{ steps.pages.outputs.base_url }}
+
+      - name: Setup GitHub Pages
+        if: github.event_name != 'pull_request'
+        id: pages
+        uses: actions/configure-pages@v5
 
       - name: Upload Pages artifact
+        if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist/
 
   deploy:
     name: Deploy to GitHub Pages
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     environment:
