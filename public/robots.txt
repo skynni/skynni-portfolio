@@ -1,13 +1,14 @@
 # =============================================================
-#  robots.txt – skynni.pl
-#  Damian „skynni" Pająk – Aktor Głosowy, Lektor & Wokalista
-#  Ostatnia aktualizacja: 2026-08-17
+#  robots.txt - skynni.pl
+#  Damian "skynni" Pająk | Aktor głosowy, lektor i wokalista
+#  Ostatnia aktualizacja: 2026-12-06
 # =============================================================
 
 # --- Wszystkie roboty (domyślna polityka) --------------------
+# Pliki audio - nie indeksuj bezpośrednich ścieżek
 User-agent: *
 Allow: /
-Disallow: /assets/audio/    # pliki audio – nie indeksuj bezpośrednich ścieżek
+Disallow: /assets/audio/
 Crawl-delay: 10
 
 # --- Googlebot --------------------------------------------------
@@ -15,7 +16,6 @@ User-agent: Googlebot
 Allow: /
 Allow: /assets/images/
 Disallow: /assets/audio/
-Crawl-delay: 5
 
 # --- Googlebot-Image (obrazy OG, karty postaci) ---------------
 User-agent: Googlebot-Image
@@ -29,7 +29,7 @@ Disallow: /assets/audio/
 Crawl-delay: 10
 
 # --- Roboty AI (modele językowe i crawlery AI) ----------------
-#  Blokujemy trenowanie modeli AI na treściach portoflio
+# Blokujemy trenowanie modeli AI na treściach portfolio
 User-agent: GPTBot
 Disallow: /
 
