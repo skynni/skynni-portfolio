@@ -9,7 +9,6 @@
   id="floating-player"
   aria-label="Odtwarzacz audio"
   role="region"
-  aria-live="polite"
   hidden
 >
   <!-- Górna belka: miniatura sekcji + tytuł nagrania + przycisk zamknięcia -->
@@ -19,7 +18,7 @@
       <p class="fp__label" id="fp-label">Odtwarzanie</p>
       <p class="fp__title" id="fp-title"></p>
     </div>
-    <button class="fp__close" id="fp-close" aria-label="Zamknij player">
+    <button type="button" class="fp__close" id="fp-close" aria-label="Zamknij odtwarzacz">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
         <line x1="18" y1="6" x2="6" y2="18" />
         <line x1="6" y1="6" x2="18" y2="18" />
@@ -47,9 +46,10 @@
     <span class="fp__time" id="fp-time" aria-live="off">0:00 / 0:00</span>
 
     <button
+      type="button"
       class="fp__play-btn"
       id="fp-play-btn"
-      aria-label="Odtwórz / Zatrzymaj"
+      aria-label="Odtwórz lub zatrzymaj"
       aria-pressed="false"
     >
       <svg class="fp__icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -62,7 +62,7 @@
     </button>
 
     <div class="fp__volume" id="fp-volume-group">
-      <button class="fp__mute-btn" id="fp-mute-btn" aria-label="Wycisz / Przywróć dźwięk">
+      <button type="button" class="fp__mute-btn" id="fp-mute-btn" aria-label="Wycisz lub przywróć dźwięk">
         <svg class="fp__vol-icon fp__vol-icon--full" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
           <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
@@ -93,162 +93,36 @@
 </div>
 
 <script>
-  // ── FLOATING PLAYER ENGINE ───────────────────────────────────────────────────
-  const fp          = document.getElementById('floating-player')!;
-  const fpTitle     = document.getElementById('fp-title')!;
-  const fpLabel     = document.getElementById('fp-label')!;
-  const fpBadge     = document.getElementById('fp-source-badge')!;
-  const fpTrack     = document.getElementById('fp-track')!;
-  const fpProgress  = document.getElementById('fp-progress')!;
-  const fpThumb     = document.getElementById('fp-thumb')!;
-  const fpTime      = document.getElementById('fp-time')!;
-  const fpPlayBtn   = document.getElementById('fp-play-btn')!;
-  const fpClose     = document.getElementById('fp-close')!;
-  const fpMuteBtn   = document.getElementById('fp-mute-btn')!;
+  import {
+    calculateSeekRatio,
+    formatTime,
+    readStorage,
+    seekAudioByKey,
+    writeStorage,
+  } from '../scripts/audioUtils';
+
+  const fp = document.getElementById('floating-player')!;
+  const fpTitle = document.getElementById('fp-title')!;
+  const fpLabel = document.getElementById('fp-label')!;
+  const fpBadge = document.getElementById('fp-source-badge')!;
+  const fpTrack = document.getElementById('fp-track')!;
+  const fpProgress = document.getElementById('fp-progress')!;
+  const fpThumb = document.getElementById('fp-thumb')!;
+  const fpTime = document.getElementById('fp-time')!;
+  const fpPlayBtn = document.getElementById('fp-play-btn')!;
+  const fpClose = document.getElementById('fp-close')!;
+  const fpMuteBtn = document.getElementById('fp-mute-btn')!;
   const fpVolSlider = document.getElementById('fp-volume-slider') as HTMLInputElement;
 
-  const fpIconPlay  = fpPlayBtn.querySelector<SVGElement>('.fp__icon-play')!;
+  const fpIconPlay = fpPlayBtn.querySelector<SVGElement>('.fp__icon-play')!;
   const fpIconPause = fpPlayBtn.querySelector<SVGElement>('.fp__icon-pause')!;
-  const volFull     = fpMuteBtn.querySelector<SVGElement>('.fp__vol-icon--full')!;
-  const volLow      = fpMuteBtn.querySelector<SVGElement>('.fp__vol-icon--low')!;
-  const volMute     = fpMuteBtn.querySelector<SVGElement>('.fp__vol-icon--mute')!;
+  const volFull = fpMuteBtn.querySelector<SVGElement>('.fp__vol-icon--full')!;
+  const volLow = fpMuteBtn.querySelector<SVGElement>('.fp__vol-icon--low')!;
+  const volMute = fpMuteBtn.querySelector<SVGElement>('.fp__vol-icon--mute')!;
 
-  let activeAudio: HTMLAudioElement | null = null;
-  let audioCleanups: (() => void)[] = [];
-  let isDragging = false;
-
-  // ── Persistent volume ─────────────────────────────────────────────────────
   const VOLUME_KEY = 'fp_volume';
-  const MUTED_KEY  = 'fp_muted';
+  const MUTED_KEY = 'fp_muted';
 
-  function getSavedVolume(): number {
-    const v = parseFloat(localStorage.getItem(VOLUME_KEY) ?? '1');
-    return isNaN(v) ? 1 : Math.max(0, Math.min(1, v));
-  }
-
-  function getSavedMuted(): boolean {
-    return localStorage.getItem(MUTED_KEY) === 'true';
-  }
-
-  function saveVolume(vol: number, muted: boolean) {
-    localStorage.setItem(VOLUME_KEY, String(vol));
-    localStorage.setItem(MUTED_KEY,  String(muted));
-  }
-
-  let prevVolume = getSavedVolume();
-
-  // ── Helpers ───────────────────────────────────────────────────────────────
-  function fmt(s: number): string {
-    if (!isFinite(s) || isNaN(s)) return '0:00';
-    const m = Math.floor(s / 60);
-    const sec = Math.floor(s % 60).toString().padStart(2, '0');
-    return `${m}:${sec}`;
-  }
-
-  function setPlayingUI(playing: boolean) {
-    fpIconPlay.classList.toggle('hidden', playing);
-    fpIconPause.classList.toggle('hidden', !playing);
-    fpPlayBtn.setAttribute('aria-pressed', String(playing));
-  }
-
-  function updateVolIcon(vol: number, muted: boolean) {
-    const isMuted = muted || vol === 0;
-    volFull.classList.toggle('hidden', isMuted || vol <= 0.4);
-    volLow.classList.toggle('hidden', isMuted || vol > 0.4);
-    volMute.classList.toggle('hidden', !isMuted);
-  }
-
-  function updateProgress() {
-    if (!activeAudio || !activeAudio.duration || isDragging) return;
-    const pct = (activeAudio.currentTime / activeAudio.duration) * 100;
-    fpProgress.style.width = pct + '%';
-    fpThumb.style.left = pct + '%';
-    fpTrack.setAttribute('aria-valuenow', String(Math.round(pct)));
-    fpTime.textContent = fmt(activeAudio.currentTime) + ' / ' + fmt(activeAudio.duration);
-  }
-
-  function showPlayer() {
-    if (window.matchMedia('(max-width: 768px)').matches) return;
-    fp.removeAttribute('hidden');
-    fp.getBoundingClientRect(); // force reflow
-    fp.classList.add('fp--visible');
-  }
-
-  function hidePlayer() {
-    fp.classList.remove('fp--visible');
-    setTimeout(() => fp.setAttribute('hidden', ''), 380);
-  }
-
-  // ── Seek ──────────────────────────────────────────────────────────────────
-  function seekTo(clientX: number) {
-    if (!activeAudio || !activeAudio.duration) return;
-    const rect = fpTrack.getBoundingClientRect();
-    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-    activeAudio.currentTime = ratio * activeAudio.duration;
-    fpProgress.style.width = (ratio * 100) + '%';
-    fpThumb.style.left = (ratio * 100) + '%';
-    fpTime.textContent = fmt(activeAudio.currentTime) + ' / ' + fmt(activeAudio.duration);
-  }
-
-  fpTrack.addEventListener('mousedown', (e) => { isDragging = true; seekTo(e.clientX); });
-  document.addEventListener('mousemove', (e) => { if (isDragging) seekTo(e.clientX); });
-  document.addEventListener('mouseup', () => { isDragging = false; });
-  fpTrack.addEventListener('touchstart', (e) => { isDragging = true; seekTo(e.touches[0].clientX); }, { passive: true });
-  document.addEventListener('touchmove', (e) => { if (isDragging) seekTo(e.touches[0].clientX); }, { passive: true });
-  document.addEventListener('touchend', () => { isDragging = false; });
-
-  fpTrack.addEventListener('keydown', (e) => {
-    if (!activeAudio || !activeAudio.duration) return;
-    if (e.key === 'ArrowRight') activeAudio.currentTime = Math.min(activeAudio.duration, activeAudio.currentTime + 5);
-    if (e.key === 'ArrowLeft')  activeAudio.currentTime = Math.max(0, activeAudio.currentTime - 5);
-  });
-
-  // ── Volume ────────────────────────────────────────────────────────────────
-  fpVolSlider.addEventListener('input', () => {
-    const vol = parseFloat(fpVolSlider.value);
-    const muted = vol === 0;
-    if (activeAudio) { activeAudio.volume = vol; activeAudio.muted = muted; }
-    if (vol > 0) prevVolume = vol;
-    updateVolIcon(vol, muted);
-    saveVolume(vol > 0 ? vol : prevVolume, muted);
-  });
-
-  fpMuteBtn.addEventListener('click', () => {
-    if (!activeAudio) return;
-    if (activeAudio.muted || activeAudio.volume === 0) {
-      activeAudio.muted = false;
-      activeAudio.volume = prevVolume > 0 ? prevVolume : 0.8;
-      fpVolSlider.value = String(activeAudio.volume);
-      updateVolIcon(activeAudio.volume, false);
-      saveVolume(activeAudio.volume, false);
-    } else {
-      prevVolume = activeAudio.volume;
-      activeAudio.muted = true;
-      fpVolSlider.value = '0';
-      updateVolIcon(0, true);
-      saveVolume(prevVolume, true);
-    }
-  });
-
-  // ── Play/Pause ────────────────────────────────────────────────────────────
-  fpPlayBtn.addEventListener('click', () => {
-    if (!activeAudio) return;
-    if (activeAudio.paused) {
-      activeAudio.play().then(() => setPlayingUI(true)).catch(() => setPlayingUI(false));
-    } else {
-      activeAudio.pause();
-      setPlayingUI(false);
-    }
-  });
-
-  // ── Close ─────────────────────────────────────────────────────────────────
-  fpClose.addEventListener('click', () => {
-    if (activeAudio && !activeAudio.paused) activeAudio.pause();
-    hidePlayer();
-    cleanup();
-  });
-
-  // ── Section badge ─────────────────────────────────────────────────────────
   const SECTION_META: Record<string, { label: string; icon: string; color: string }> = {
     dubbing: {
       label: 'Dubbing',
@@ -267,73 +141,216 @@
     },
   };
 
-  // ── Cleanup ───────────────────────────────────────────────────────────────
+  let activeAudio: HTMLAudioElement | null = null;
+  let audioCleanups: Array<() => void> = [];
+  let hideTimer: number | null = null;
+  let isDragging = false;
+  let prevVolume = getSavedVolume();
+
+  function getSavedVolume(): number {
+    const parsed = parseFloat(readStorage(VOLUME_KEY) ?? '1');
+    return Number.isNaN(parsed) ? 1 : Math.max(0, Math.min(1, parsed));
+  }
+
+  function getSavedMuted(): boolean {
+    return readStorage(MUTED_KEY) === 'true';
+  }
+
+  function saveVolume(vol: number, muted: boolean) {
+    writeStorage(VOLUME_KEY, String(vol));
+    writeStorage(MUTED_KEY, String(muted));
+  }
+
+  function setPlayingUI(playing: boolean) {
+    fpIconPlay.classList.toggle('hidden', playing);
+    fpIconPause.classList.toggle('hidden', !playing);
+    fpPlayBtn.setAttribute('aria-pressed', String(playing));
+  }
+
+  function updateVolIcon(vol: number, muted: boolean) {
+    const isMuted = muted || vol === 0;
+    volFull.classList.toggle('hidden', isMuted || vol <= 0.4);
+    volLow.classList.toggle('hidden', isMuted || vol > 0.4);
+    volMute.classList.toggle('hidden', !isMuted);
+  }
+
+  function syncProgressUI(audio: HTMLAudioElement) {
+    if (!audio.duration) {
+      fpProgress.style.width = '0%';
+      fpThumb.style.left = '0%';
+      fpTrack.setAttribute('aria-valuenow', '0');
+      fpTime.textContent = '0:00 / 0:00';
+      return;
+    }
+
+    const pct = (audio.currentTime / audio.duration) * 100;
+    fpProgress.style.width = `${pct}%`;
+    fpThumb.style.left = `${pct}%`;
+    fpTrack.setAttribute('aria-valuenow', String(Math.round(pct)));
+    fpTime.textContent = `${formatTime(audio.currentTime)} / ${formatTime(audio.duration)}`;
+  }
+
+  function showPlayer() {
+    if (window.matchMedia('(max-width: 768px)').matches) return;
+    if (hideTimer !== null) {
+      clearTimeout(hideTimer);
+      hideTimer = null;
+    }
+    fp.removeAttribute('hidden');
+    fp.getBoundingClientRect();
+    fp.classList.add('fp--visible');
+  }
+
+  function hidePlayer() {
+    fp.classList.remove('fp--visible');
+    if (hideTimer !== null) clearTimeout(hideTimer);
+    hideTimer = window.setTimeout(() => {
+      hideTimer = null;
+      fp.setAttribute('hidden', '');
+    }, 380);
+  }
+
+  function seekTo(clientX: number) {
+    if (!activeAudio || !activeAudio.duration) return;
+    const ratio = calculateSeekRatio(fpTrack, clientX);
+    activeAudio.currentTime = ratio * activeAudio.duration;
+    syncProgressUI(activeAudio);
+  }
+
   function cleanup() {
-    audioCleanups.forEach(fn => fn());
+    audioCleanups.forEach((fn) => fn());
     audioCleanups = [];
     activeAudio = null;
   }
 
-  // ── Attach audio ──────────────────────────────────────────────────────────
   function attachAudio(audio: HTMLAudioElement, title: string, section: string) {
     cleanup();
     activeAudio = audio;
 
-    const meta = SECTION_META[section] ?? SECTION_META['lektorstwo'];
+    const meta = SECTION_META[section] ?? SECTION_META.lektorstwo;
     fpLabel.textContent = meta.label;
     fpTitle.textContent = title;
     fpBadge.innerHTML = meta.icon;
     fpBadge.style.background = meta.color;
 
-    // Apply persisted volume to the newly attached audio element
-    const savedVol   = getSavedVolume();
+    const savedVol = getSavedVolume();
     const savedMuted = getSavedMuted();
     audio.volume = savedVol;
-    audio.muted  = savedMuted;
+    audio.muted = savedMuted;
     fpVolSlider.value = savedMuted ? '0' : String(savedVol);
     updateVolIcon(savedVol, savedMuted);
 
-    if (audio.duration) {
-      const pct = (audio.currentTime / audio.duration) * 100;
-      fpProgress.style.width = pct + '%';
-      fpThumb.style.left = pct + '%';
-      fpTime.textContent = fmt(audio.currentTime) + ' / ' + fmt(audio.duration);
-    } else {
-      fpProgress.style.width = '0%';
-      fpThumb.style.left = '0%';
-      fpTime.textContent = '0:00 / 0:00';
-    }
+    syncProgressUI(audio);
 
-    const onTimeUpdate  = () => updateProgress();
-    const onLoadedMeta  = () => { fpTime.textContent = '0:00 / ' + fmt(audio.duration); };
-    const onPlay  = () => { setPlayingUI(true); showPlayer(); };
-    const onPause = () => { setPlayingUI(false); };
+    const onTimeUpdate = () => {
+      if (!isDragging && activeAudio) syncProgressUI(activeAudio);
+    };
+    const onLoadedMeta = () => {
+      fpTime.textContent = `0:00 / ${formatTime(audio.duration)}`;
+    };
+    const onPlay = () => {
+      setPlayingUI(true);
+      showPlayer();
+    };
+    const onPause = () => {
+      setPlayingUI(false);
+    };
     const onEnded = () => {
       setPlayingUI(false);
       fpProgress.style.width = '0%';
       fpThumb.style.left = '0%';
-      fpTime.textContent = '0:00 / ' + fmt(audio.duration);
+      fpTrack.setAttribute('aria-valuenow', '0');
+      fpTime.textContent = `0:00 / ${formatTime(audio.duration)}`;
     };
 
-    audio.addEventListener('timeupdate',     onTimeUpdate);
+    audio.addEventListener('timeupdate', onTimeUpdate);
     audio.addEventListener('loadedmetadata', onLoadedMeta);
-    audio.addEventListener('play',           onPlay);
-    audio.addEventListener('pause',          onPause);
-    audio.addEventListener('ended',          onEnded);
+    audio.addEventListener('play', onPlay);
+    audio.addEventListener('pause', onPause);
+    audio.addEventListener('ended', onEnded);
 
     audioCleanups = [
-      () => audio.removeEventListener('timeupdate',     onTimeUpdate),
+      () => audio.removeEventListener('timeupdate', onTimeUpdate),
       () => audio.removeEventListener('loadedmetadata', onLoadedMeta),
-      () => audio.removeEventListener('play',           onPlay),
-      () => audio.removeEventListener('pause',          onPause),
-      () => audio.removeEventListener('ended',          onEnded),
+      () => audio.removeEventListener('play', onPlay),
+      () => audio.removeEventListener('pause', onPause),
+      () => audio.removeEventListener('ended', onEnded),
     ];
 
     setPlayingUI(!audio.paused);
     showPlayer();
   }
 
-  // ── Listen for global fp:play event ───────────────────────────────────────
+  // Przewijanie suwaka przez Pointer Events (bez globalnych listenerów na document)
+  fpTrack.addEventListener('pointerdown', (e) => {
+    isDragging = true;
+    fpTrack.setPointerCapture(e.pointerId);
+    seekTo(e.clientX);
+  });
+
+  fpTrack.addEventListener('pointermove', (e) => {
+    if (isDragging) seekTo(e.clientX);
+  });
+
+  const endDrag = () => {
+    isDragging = false;
+  };
+  fpTrack.addEventListener('pointerup', endDrag);
+  fpTrack.addEventListener('pointercancel', endDrag);
+
+  fpTrack.addEventListener('keydown', (e) => {
+    if (activeAudio) seekAudioByKey(activeAudio, e);
+  });
+
+  fpVolSlider.addEventListener('input', () => {
+    const vol = parseFloat(fpVolSlider.value);
+    const muted = vol === 0;
+    if (activeAudio) {
+      activeAudio.volume = vol;
+      activeAudio.muted = muted;
+    }
+    if (vol > 0) prevVolume = vol;
+    updateVolIcon(vol, muted);
+    saveVolume(vol > 0 ? vol : prevVolume, muted);
+  });
+
+  fpMuteBtn.addEventListener('click', () => {
+    if (!activeAudio) return;
+    const isCurrentlyMuted = activeAudio.muted || activeAudio.volume === 0;
+
+    if (isCurrentlyMuted) {
+      const restoredVol = prevVolume > 0 ? prevVolume : 0.8;
+      activeAudio.muted = false;
+      activeAudio.volume = restoredVol;
+      fpVolSlider.value = String(restoredVol);
+      updateVolIcon(restoredVol, false);
+      saveVolume(restoredVol, false);
+      return;
+    }
+
+    prevVolume = activeAudio.volume;
+    activeAudio.muted = true;
+    fpVolSlider.value = '0';
+    updateVolIcon(0, true);
+    saveVolume(prevVolume, true);
+  });
+
+  fpPlayBtn.addEventListener('click', () => {
+    if (!activeAudio) return;
+    if (activeAudio.paused) {
+      activeAudio.play().then(() => setPlayingUI(true)).catch(() => setPlayingUI(false));
+      return;
+    }
+    activeAudio.pause();
+    setPlayingUI(false);
+  });
+
+  fpClose.addEventListener('click', () => {
+    if (activeAudio && !activeAudio.paused) activeAudio.pause();
+    hidePlayer();
+    cleanup();
+  });
+
   document.addEventListener('fp:play', (e: Event) => {
     const { audioEl, title, section } = (e as CustomEvent<{
       audioEl: HTMLAudioElement;

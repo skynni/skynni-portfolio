@@ -15,15 +15,17 @@ const badgeClass = char.badge === 'fan' ? 'char-card__badge--fan' : 'char-card__
   class="char-card"
   id={char.id}
   role="listitem"
-  tabindex="0"
-  aria-label={`${char.name} - ${char.source}`}
+  aria-label={`${char.name} (${char.source})`}
 >
   <div class="char-card__image-wrap">
     <img
       src={char.imageSrc}
       alt={`${char.name} z ${char.source}`}
+      width={char.imageWidth}
+      height={char.imageHeight}
       class="char-card__image"
       loading="lazy"
+      decoding="async"
     />
   </div>
   <div class="char-card__info">
@@ -36,10 +38,11 @@ const badgeClass = char.badge === 'fan' ? 'char-card__badge--fan' : 'char-card__
         audioSrc={char.audioSrc}
         playBtnId={`play-${char.id.replace('char-', '')}`}
         playBtnLabel={`Odtwórz próbkę ${char.name}`}
-        regionLabel={`Odtwarzacz audio - ${char.name}`}
+        regionLabel={`Odtwarzacz audio: ${char.name}`}
       />
     </div>
     <button
+      type="button"
       class="char-card__more-btn"
       data-open-char-modal={char.id}
       aria-label={`Więcej o ${char.name}`}
@@ -53,32 +56,20 @@ const badgeClass = char.badge === 'fan' ? 'char-card__badge--fan' : 'char-card__
 </article>
 
 <script>
-  // 3D tilt effect + keyboard support — inicjalizacja dla KAŻDEGO char-card
-  document.querySelectorAll<HTMLElement>('.char-card').forEach((card) => {
-    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  import { prefersReducedMotion } from '../scripts/audioUtils';
 
-    if (!prefersReducedMotion.matches) {
-      card.addEventListener('mousemove', (e) => {
-        const rect = card.getBoundingClientRect();
-        const x = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
-        const y = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
-        card.style.transform = `translateY(-6px) rotateX(${-y * 3}deg) rotateY(${x * 3}deg)`;
-      });
-    }
+  // Efekt 3D tilt na kartach postaci (wyłączony przy prefers-reduced-motion)
+  document.querySelectorAll<HTMLElement>('.char-card').forEach((card) => {
+    card.addEventListener('mousemove', (e) => {
+      if (prefersReducedMotion()) return;
+      const rect = card.getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+      const y = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+      card.style.transform = `translateY(-6px) rotateX(${-y * 3}deg) rotateY(${x * 3}deg)`;
+    });
 
     card.addEventListener('mouseleave', () => {
       card.style.transform = '';
-    });
-
-    // Keyboard: Enter/Space uruchamia play (ale nie gdy focus jest na przycisku Więcej)
-    card.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        const target = e.target as HTMLElement;
-        if (target.classList.contains('char-card__more-btn')) return;
-        e.preventDefault();
-        const btn = card.querySelector<HTMLButtonElement>('.player__btn');
-        btn?.click();
-      }
     });
   });
 </script>

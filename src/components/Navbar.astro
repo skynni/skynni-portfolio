@@ -16,12 +16,14 @@
     </li>
   </ul>
 
-  <div style="display:flex;align-items:center;gap:0.75rem;">
+  <div class="nav__controls">
     <!-- Przycisk przełącznika motywu -->
     <button
+      type="button"
       class="theme-toggle"
       id="theme-toggle-btn"
-      aria-label="Przełącz motyw"
+      aria-label="Przełącz na ciemny motyw"
+      aria-pressed="false"
       title="Przełącz między jasnym a ciemnym motywem"
     >
       <!-- Księżyc — widoczny w jasnym motywie -->
@@ -42,47 +44,49 @@
       </svg>
     </button>
 
-    <button class="nav__hamburger" id="hamburger-btn" aria-label="Otwórz menu" aria-expanded="false">
+    <button type="button" class="nav__hamburger" id="hamburger-btn" aria-label="Otwórz menu" aria-expanded="false">
       <span></span><span></span><span></span>
     </button>
   </div>
 </nav>
 
 <script>
-  // ── THEME: inicjalizacja motywu jest w Layout.astro (is:inline, przed renderem)
-  // Tu obsługujemy tylko przycisk toggle.
+  import { prefersReducedMotion, writeStorage } from '../scripts/audioUtils';
 
-  // ── THEME: przycisk toggle ────────────────────────────────────────────────────
-  const themeBtn = document.getElementById('theme-toggle-btn')!;
-
-  themeBtn.addEventListener('click', () => {
-    const isDark = document.documentElement.classList.toggle('dark');
-    try {
-      localStorage.setItem('theme', isDark ? 'dark' : 'light');
-    } catch (_) {
-      // Brak dostępu do storage — motyw zmienia się, ale nie zostaje zapamiętany
-    }
-
-    // Micro-animacja przycisku
-    themeBtn.style.transform = 'scale(0.75) rotate(180deg)';
-    themeBtn.style.transition = 'transform 180ms cubic-bezier(0.34,1.56,0.64,1)';
-    setTimeout(() => {
-      themeBtn.style.transform = '';
-    }, 200);
-  });
-
-  // ── NAV: scroll state & active link ──────────────────────────────────────────
   const nav = document.getElementById('main-nav')!;
+  const themeBtn = document.getElementById('theme-toggle-btn')!;
+  const themeMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  const hamburger = document.getElementById('hamburger-btn')!;
+  const navLinksList = document.querySelector<HTMLElement>('.nav__links')!;
   const navLinks = document.querySelectorAll<HTMLAnchorElement>('.nav__link:not(.nav__link--cta)');
   const sections = document.querySelectorAll<HTMLElement>('section[id], header[id]');
 
+  const NAV_HEIGHT = 72;
+  const SECTION_EXTRA_OFFSET: Record<string, number> = { dubbing: 100 };
+
+  let scrollRafId: number | null = null;
+  let navTicking = false;
+
+  function syncThemeMeta(isDark: boolean) {
+    themeBtn.setAttribute('aria-pressed', String(isDark));
+    themeBtn.setAttribute('aria-label', isDark ? 'Przełącz na jasny motyw' : 'Przełącz na ciemny motyw');
+    themeMeta?.setAttribute('content', isDark ? '#0d0d0f' : '#f7f6f3');
+  }
+
+  function setMenuOpen(isOpen: boolean) {
+    hamburger.classList.toggle('open', isOpen);
+    navLinksList.classList.toggle('open', isOpen);
+    hamburger.setAttribute('aria-expanded', String(isOpen));
+    hamburger.setAttribute('aria-label', isOpen ? 'Zamknij menu' : 'Otwórz menu');
+  }
+
   function updateNav() {
+    navTicking = false;
     nav.classList.toggle('scrolled', window.scrollY > 20);
 
     let currentId = '';
     sections.forEach((section) => {
-      const top = section.getBoundingClientRect().top;
-      if (top <= 120) currentId = section.id;
+      if (section.getBoundingClientRect().top <= 120) currentId = section.id;
     });
 
     navLinks.forEach((link) => {
@@ -91,78 +95,107 @@
     });
   }
 
-  window.addEventListener('scroll', updateNav, { passive: true });
-  updateNav();
-
-  // ── NAV: hamburger mobile ─────────────────────────────────────────────────────
-  const hamburger = document.getElementById('hamburger-btn')!;
-  const navLinksList = document.querySelector<HTMLElement>('.nav__links')!;
-
-  hamburger.addEventListener('click', () => {
-    const isOpen = hamburger.classList.toggle('open');
-    navLinksList.classList.toggle('open', isOpen);
-    hamburger.setAttribute('aria-expanded', String(isOpen));
-  });
-
-  // ── SMOOTH SCROLL ─────────────────────────────────────────────────────────────
-  const NAV_HEIGHT = 72;
+  function cancelSmoothScroll() {
+    if (scrollRafId === null) return;
+    cancelAnimationFrame(scrollRafId);
+    scrollRafId = null;
+  }
 
   function easeInOutCubic(t: number): number {
     return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
   }
 
-  let scrollRafId: number | null = null;
-
   function smoothScrollTo(targetY: number, duration = 700) {
-    if (scrollRafId !== null) {
-      cancelAnimationFrame(scrollRafId);
-      scrollRafId = null;
+    cancelSmoothScroll();
+
+    if (prefersReducedMotion()) {
+      window.scrollTo(0, targetY);
+      return;
     }
 
     const startY = window.scrollY;
     const distance = targetY - startY;
-
     if (Math.abs(distance) < 1) return;
 
     const startTime = performance.now();
 
     function step(now: number) {
-      const elapsed = now - startTime;
-      const progress = Math.min(elapsed / duration, 1);
+      const progress = Math.min((now - startTime) / duration, 1);
       window.scrollTo(0, startY + distance * easeInOutCubic(progress));
       if (progress < 1) {
         scrollRafId = requestAnimationFrame(step);
-      } else {
-        scrollRafId = null;
+        return;
       }
+      scrollRafId = null;
     }
 
     scrollRafId = requestAnimationFrame(step);
   }
 
+  // Motyw
+  syncThemeMeta(document.documentElement.classList.contains('dark'));
+
+  themeBtn.addEventListener('click', () => {
+    const isDark = document.documentElement.classList.toggle('dark');
+    syncThemeMeta(isDark);
+    writeStorage('theme', isDark ? 'dark' : 'light');
+
+    if (prefersReducedMotion()) return;
+    themeBtn.style.transform = 'scale(0.75) rotate(180deg)';
+    themeBtn.style.transition = 'transform 180ms cubic-bezier(0.34,1.56,0.64,1)';
+    window.setTimeout(() => {
+      themeBtn.style.transform = '';
+    }, 200);
+  });
+
+  // Śledzenie sekcji przy przewijaniu (throttling rAF)
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (navTicking) return;
+      navTicking = true;
+      requestAnimationFrame(updateNav);
+    },
+    { passive: true }
+  );
+  updateNav();
+
+  // Przerwij animację smooth scroll, jeśli użytkownik sam przewinie
+  window.addEventListener('wheel', cancelSmoothScroll, { passive: true });
+  window.addEventListener('touchstart', cancelSmoothScroll, { passive: true });
+
+  // Menu mobilne
+  hamburger.addEventListener('click', () => {
+    setMenuOpen(!hamburger.classList.contains('open'));
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !hamburger.classList.contains('open')) return;
+    setMenuOpen(false);
+    hamburger.focus();
+  });
+
   document.addEventListener('click', (e) => {
-    const link = (e.target as Element).closest<HTMLAnchorElement>('a[href^="#"]');
+    const targetNode = e.target as Element;
+    if (hamburger.classList.contains('open') && !nav.contains(targetNode)) {
+      setMenuOpen(false);
+    }
+
+    const link = targetNode.closest<HTMLAnchorElement>('a[href^="#"]');
     if (!link) return;
 
-    const targetId = link.getAttribute('href')!.slice(1);
+    const targetId = link.getAttribute('href')?.slice(1);
     if (!targetId) return;
 
     const target = document.getElementById(targetId);
     if (!target) return;
 
     e.preventDefault();
+    setMenuOpen(false);
 
-    // Zamknij mobile nav
-    hamburger.classList.remove('open');
-    navLinksList.classList.remove('open');
-    hamburger.setAttribute('aria-expanded', 'false');
-
-    const SECTION_EXTRA_OFFSET: Record<string, number> = { dubbing: 100 };
     const extraOffset = SECTION_EXTRA_OFFSET[targetId] ?? 0;
-
     const targetY = target.getBoundingClientRect().top + window.scrollY - NAV_HEIGHT + extraOffset;
     smoothScrollTo(Math.max(0, targetY));
-
     history.pushState(null, '', `#${targetId}`);
   });
 </script>

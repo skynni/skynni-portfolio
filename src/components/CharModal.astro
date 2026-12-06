@@ -22,10 +22,11 @@ const { characters } = Astro.props;
   aria-labelledby="char-modal-name"
   hidden
 >
-  <div class="char-modal" id="char-modal" role="document">
+  <div class="char-modal" id="char-modal">
 
     <!-- Przycisk zamknięcia -->
     <button
+      type="button"
       class="char-modal__close"
       id="char-modal-close"
       aria-label="Zamknij panel"
@@ -43,9 +44,9 @@ const { characters } = Astro.props;
         <img
           id="char-modal-image"
           class="char-modal__image"
-          src=""
           alt=""
           loading="lazy"
+          decoding="async"
         />
       </div>
 
@@ -66,10 +67,11 @@ const { characters } = Astro.props;
           <p class="char-modal__section-label">Próbka głosu</p>
           <div class="player char-modal__player" id="char-modal-player">
             <button
+              type="button"
               class="player__btn"
               id="char-modal-play-btn"
               aria-pressed="false"
-              aria-label="Odtwórz / Zatrzymaj"
+              aria-label="Odtwórz lub zatrzymaj"
             >
               <svg class="icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <polygon points="5,3 19,12 5,21" />
@@ -83,6 +85,7 @@ const { characters } = Astro.props;
               class="player__track"
               id="char-modal-track"
               role="slider"
+              tabindex="0"
               aria-label="Pasek postępu"
               aria-valuemin="0"
               aria-valuemax="100"
@@ -108,7 +111,7 @@ const { characters } = Astro.props;
 </div><!-- /.char-modal-overlay -->
 
 <script>
-  // ── CHAR MODAL ENGINE ─────────────────────────────────────────────────────────
+  import { calculateSeekRatio, formatTime, seekAudioByKey } from '../scripts/audioUtils';
 
   interface VideoClip {
     type: 'youtube' | 'tiktok';
@@ -123,46 +126,55 @@ const { characters } = Astro.props;
     badge: 'fan' | 'official';
     badgeLabel: string;
     imageSrc: string;
+    imageWidth: number;
+    imageHeight: number;
     audioId: string;
     videos?: VideoClip[];
   }
 
-  const allChars: CharData[] = (window as any).__CHARS_DATA__ ?? [];
+  declare global {
+    interface Window {
+      __CHARS_DATA__?: CharData[];
+    }
+  }
 
-  // ── Elementy DOM ───────────────────────────────────────────────────────────────
-  const overlay    = document.getElementById('char-modal-overlay')!;
-  const modal      = document.getElementById('char-modal')!;
-  const closeBtn   = document.getElementById('char-modal-close') as HTMLButtonElement;
-  const nameEl     = document.getElementById('char-modal-name')!;
-  const sourceEl   = document.getElementById('char-modal-source')!;
-  const badgeEl    = document.getElementById('char-modal-badge')!;
-  const imageEl    = document.getElementById('char-modal-image') as HTMLImageElement;
-  const videosSec  = document.getElementById('char-modal-videos-section')!;
+  const allChars: CharData[] = window.__CHARS_DATA__ ?? [];
+
+  const overlay = document.getElementById('char-modal-overlay')!;
+  const modal = document.getElementById('char-modal')!;
+  const closeBtn = document.getElementById('char-modal-close') as HTMLButtonElement;
+  const nameEl = document.getElementById('char-modal-name')!;
+  const sourceEl = document.getElementById('char-modal-source')!;
+  const badgeEl = document.getElementById('char-modal-badge')!;
+  const imageEl = document.getElementById('char-modal-image') as HTMLImageElement;
+  const videosSec = document.getElementById('char-modal-videos-section')!;
   const videosCont = document.getElementById('char-modal-videos')!;
 
-  // Elementy playera modalnego
-  const playBtn    = document.getElementById('char-modal-play-btn') as HTMLButtonElement;
-  const trackEl    = document.getElementById('char-modal-track')!;
+  const playBtn = document.getElementById('char-modal-play-btn') as HTMLButtonElement;
+  const trackEl = document.getElementById('char-modal-track')!;
   const progressEl = document.getElementById('char-modal-progress')!;
-  const timeEl     = document.getElementById('char-modal-time')!;
-  const iconPlay   = playBtn.querySelector<SVGElement>('.icon-play');
-  const iconPause  = playBtn.querySelector<SVGElement>('.icon-pause');
+  const timeEl = document.getElementById('char-modal-time')!;
+  const iconPlay = playBtn.querySelector<SVGElement>('.icon-play');
+  const iconPause = playBtn.querySelector<SVGElement>('.icon-pause');
 
   let currentAudioEl: HTMLAudioElement | null = null;
-  let audioCleanups: (() => void)[] = [];
-
-  // ── Helpers ───────────────────────────────────────────────────────────────────
-  function fmt(secs: number): string {
-    if (!isFinite(secs) || isNaN(secs)) return '0:00';
-    const m = Math.floor(secs / 60);
-    const s = Math.floor(secs % 60).toString().padStart(2, '0');
-    return `${m}:${s}`;
-  }
+  let audioCleanups: Array<() => void> = [];
+  let previouslyFocused: HTMLElement | null = null;
+  let openFocusTimer: number | null = null;
+  let closeHideTimer: number | null = null;
 
   function setPlayingUI(playing: boolean) {
     iconPlay?.classList.toggle('hidden', playing);
     iconPause?.classList.toggle('hidden', !playing);
     playBtn.setAttribute('aria-pressed', String(playing));
+  }
+
+  function syncProgressUI(audio: HTMLAudioElement) {
+    if (!audio.duration) return;
+    const pct = (audio.currentTime / audio.duration) * 100;
+    progressEl.style.width = `${pct}%`;
+    timeEl.textContent = `${formatTime(audio.currentTime)} / ${formatTime(audio.duration)}`;
+    trackEl.setAttribute('aria-valuenow', String(Math.round(pct)));
   }
 
   function resetPlayerUI() {
@@ -172,324 +184,348 @@ const { characters } = Astro.props;
     trackEl.setAttribute('aria-valuenow', '0');
   }
 
-  // ── Audio Player ──────────────────────────────────────────────────────────────
-  function initModalPlayer(audioId: string, charName: string = 'Nagranie') {
-    audioCleanups.forEach(fn => fn());
+  function cleanupModalAudio() {
+    audioCleanups.forEach((fn) => fn());
     audioCleanups = [];
+    currentAudioEl = null;
+  }
 
-    const audio = document.getElementById(audioId) as HTMLAudioElement | null;
-    if (!audio) return;
+  function pauseModalAudio() {
+    if (!currentAudioEl || currentAudioEl.paused) return;
+    currentAudioEl.pause();
+    resetPlayerUI();
+  }
+
+  function initModalPlayer(audioId: string, charName: string) {
+    cleanupModalAudio();
+
+    const foundAudio = document.getElementById(audioId) as HTMLAudioElement | null;
+    if (!foundAudio) return;
+    const audio: HTMLAudioElement = foundAudio;
     currentAudioEl = audio;
 
-    if (audio.duration) timeEl.textContent = '0:00 / ' + fmt(audio.duration);
+    if (audio.duration) {
+      syncProgressUI(audio);
+    }
 
-    function onPlay(e: Event) {
-      e.stopPropagation();
+    function startModalPlayback() {
       document.dispatchEvent(new CustomEvent('char-modal-audio-takeover', { detail: { audioId } }));
-      if (audio.paused) {
-        // Bug 2: ustaw UI dopiero po potwierdzeniu sukcesu play()
-        audio.play().then(() => {
+      audio
+        .play()
+        .then(() => {
           setPlayingUI(true);
-          document.dispatchEvent(new CustomEvent('fp:play', {
-            detail: { audioEl: audio, title: charName, section: 'dubbing' },
-          }));
-        }).catch(() => {
-          // Odtwarzanie nie powiodło się — cofnij UI do stanu Stop
+          document.dispatchEvent(
+            new CustomEvent('fp:play', {
+              detail: { audioEl: audio, title: charName, section: 'dubbing' },
+            })
+          );
+        })
+        .catch(() => {
           resetPlayerUI();
         });
-      } else {
-        audio.pause();
-        setPlayingUI(false);
+    }
+
+    function onPlayClick(e: Event) {
+      e.stopPropagation();
+      if (audio.paused) {
+        startModalPlayback();
+        return;
       }
+      audio.pause();
+      setPlayingUI(false);
+    }
+
+    function onAudioPlay() {
+      setPlayingUI(true);
+    }
+
+    function onAudioPause() {
+      setPlayingUI(false);
     }
 
     function onTimeUpdate() {
-      if (!audio.duration) return;
-      const pct = (audio.currentTime / audio.duration) * 100;
-      progressEl.style.width = pct + '%';
-      timeEl.textContent = fmt(audio.currentTime) + ' / ' + fmt(audio.duration);
-      trackEl.setAttribute('aria-valuenow', String(Math.round(pct)));
+      syncProgressUI(audio);
     }
 
-    function onLoaded() { timeEl.textContent = '0:00 / ' + fmt(audio.duration); }
-    function onEnded()  { resetPlayerUI(); if (audio.duration) timeEl.textContent = '0:00 / ' + fmt(audio.duration); }
+    function onLoaded() {
+      syncProgressUI(audio);
+    }
+
+    function onEnded() {
+      resetPlayerUI();
+      if (audio.duration) timeEl.textContent = `0:00 / ${formatTime(audio.duration)}`;
+    }
 
     function onTrackClick(e: MouseEvent) {
       if (!audio.duration) return;
-      const rect = trackEl.getBoundingClientRect();
-      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-      audio.currentTime = ratio * audio.duration;
-      if (audio.paused) {
-        // Bug 2: ustaw UI dopiero po potwierdzeniu sukcesu play()
-        audio.play().then(() => {
-          setPlayingUI(true);
-          document.dispatchEvent(new CustomEvent('fp:play', {
-            detail: { audioEl: audio, title: charName, section: 'dubbing' },
-          }));
-        }).catch(() => {
-          resetPlayerUI();
-        });
-      }
+      audio.currentTime = calculateSeekRatio(trackEl, e.clientX) * audio.duration;
+      if (audio.paused) startModalPlayback();
     }
 
-    playBtn.addEventListener('click', onPlay);
+    function onTrackKeydown(e: KeyboardEvent) {
+      seekAudioByKey(audio, e);
+    }
+
+    playBtn.addEventListener('click', onPlayClick);
+    audio.addEventListener('play', onAudioPlay);
+    audio.addEventListener('pause', onAudioPause);
     audio.addEventListener('timeupdate', onTimeUpdate);
     audio.addEventListener('loadedmetadata', onLoaded);
     audio.addEventListener('ended', onEnded);
     trackEl.addEventListener('click', onTrackClick);
+    trackEl.addEventListener('keydown', onTrackKeydown);
 
     audioCleanups = [
-      () => playBtn.removeEventListener('click', onPlay),
+      () => playBtn.removeEventListener('click', onPlayClick),
+      () => audio.removeEventListener('play', onAudioPlay),
+      () => audio.removeEventListener('pause', onAudioPause),
       () => audio.removeEventListener('timeupdate', onTimeUpdate),
       () => audio.removeEventListener('loadedmetadata', onLoaded),
       () => audio.removeEventListener('ended', onEnded),
       () => trackEl.removeEventListener('click', onTrackClick),
+      () => trackEl.removeEventListener('keydown', onTrackKeydown),
     ];
   }
 
-  // ── Video rendering ───────────────────────────────────────────────────────────
-
-  // Tworzy miniaturę YouTube z lazy iframe
-  function makeYouTubeItem(videoId: string, label?: string): HTMLElement {
+  function createVideoItemContainer(label?: string): HTMLElement {
     const wrap = document.createElement('div');
     wrap.className = 'char-modal__video-item';
+    if (!label) return wrap;
 
-    if (label) {
-      const lbl = document.createElement('p');
-      lbl.className = 'char-modal__video-label';
-      lbl.textContent = label;
-      wrap.appendChild(lbl);
-    }
+    const lbl = document.createElement('p');
+    lbl.className = 'char-modal__video-label';
+    lbl.textContent = label;
+    wrap.appendChild(lbl);
+    return wrap;
+  }
 
-    const thumb = document.createElement('div');
+  function makeYouTubeItem(videoId: string, charName: string, label?: string): HTMLElement {
+    const wrap = createVideoItemContainer(label);
+    const thumb = document.createElement('button');
+    thumb.type = 'button';
     thumb.className = 'char-modal__video-thumb';
-    thumb.setAttribute('role', 'button');
-    thumb.setAttribute('tabindex', '0');
-    thumb.setAttribute('aria-label', `Odtwórz film${label ? ': ' + label : ''}`);
+    thumb.setAttribute('aria-label', `Odtwórz film YouTube: ${charName}${label ? ' (' + label + ')' : ''}`);
 
     const img = document.createElement('img');
     img.src = `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`;
-    img.alt = `Miniatura${label ? ': ' + label : ''}`;
+    img.alt = `Miniatura wideo: ${charName}${label ? ', ' + label : ''}`;
+    img.width = 1280;
+    img.height = 720;
     img.loading = 'lazy';
-    img.onerror = () => { img.src = `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`; };
+    img.decoding = 'async';
+    img.onerror = () => {
+      img.src = `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`;
+    };
     thumb.appendChild(img);
 
-    const overlay = document.createElement('div');
-    overlay.className = 'char-modal__video-play-btn';
-    overlay.innerHTML = `
+    const playOverlay = document.createElement('div');
+    playOverlay.className = 'char-modal__video-play-btn';
+    playOverlay.innerHTML = `
       <div class="char-modal__video-play-icon">
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <polygon points="5,3 19,12 5,21"/>
         </svg>
       </div>
     `;
-    thumb.appendChild(overlay);
+    thumb.appendChild(playOverlay);
 
-    function loadIframe() {
+    thumb.addEventListener('click', () => {
       const iWrap = document.createElement('div');
       iWrap.className = 'char-modal__iframe-wrap';
+
       const iframe = document.createElement('iframe');
-      iframe.src = `https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0`;
+      iframe.src = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0`;
+      iframe.title = `${charName}${label ? ', ' + label : ''} (YouTube)`;
       iframe.allow = 'autoplay; encrypted-media; picture-in-picture';
       iframe.allowFullscreen = true;
-      iWrap.appendChild(iframe);
-      if (currentAudioEl && !currentAudioEl.paused) {
-        currentAudioEl.pause();
-        resetPlayerUI();
-      }
-      wrap.replaceChild(iWrap, thumb);
-    }
 
-    thumb.addEventListener('click', loadIframe);
-    thumb.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); loadIframe(); }
+      iWrap.appendChild(iframe);
+      pauseModalAudio();
+      wrap.replaceChild(iWrap, thumb);
     });
 
     wrap.appendChild(thumb);
     return wrap;
   }
 
-  // Tworzy osadzony TikTok z lazy iframe (tiktok.com/embed/v2/)
-  function makeTikTokItem(videoId: string, label?: string): HTMLElement {
-    const wrap = document.createElement('div');
-    wrap.className = 'char-modal__video-item';
-
-    if (label) {
-      const lbl = document.createElement('p');
-      lbl.className = 'char-modal__video-label';
-      lbl.textContent = label;
-      wrap.appendChild(lbl);
-    }
-
-    // Placeholder — kliknij aby załadować
-    const placeholder = document.createElement('div');
+  function makeTikTokItem(videoId: string, charName: string, label?: string): HTMLElement {
+    const wrap = createVideoItemContainer(label);
+    const placeholder = document.createElement('button');
+    placeholder.type = 'button';
     placeholder.className = 'char-modal__tiktok-placeholder';
-    placeholder.setAttribute('role', 'button');
-    placeholder.setAttribute('tabindex', '0');
-    placeholder.setAttribute('aria-label', 'Załaduj wideo TikTok');
+    placeholder.setAttribute('aria-label', `Załaduj wideo TikTok: ${charName}`);
     placeholder.innerHTML = `
       <div class="char-modal__tiktok-play">
         <svg viewBox="0 0 24 24" fill="currentColor" width="28" height="28" aria-hidden="true">
           <path d="M19.59 6.69a4.83 4.83 0 01-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 01-2.88 2.5 2.89 2.89 0 01-2.89-2.89 2.89 2.89 0 012.89-2.89c.28 0 .54.04.79.1V9.01a6.34 6.34 0 00-.79-.05 6.34 6.34 0 00-6.34 6.34 6.34 6.34 0 006.34 6.34 6.34 6.34 0 006.33-6.34V8.69a8.18 8.18 0 004.79 1.53V6.76a4.85 4.85 0 01-1.02-.07z"/>
         </svg>
       </div>
-      <p class="char-modal__tiktok-cta">Kliknij, aby załadować wideo TikTok</p>
+      <span class="char-modal__tiktok-cta">Kliknij, aby załadować wideo TikTok</span>
     `;
 
-    function loadTikTok() {
+    placeholder.addEventListener('click', () => {
       const iWrap = document.createElement('div');
       iWrap.className = 'char-modal__iframe-wrap char-modal__iframe-wrap--tiktok';
+
       const iframe = document.createElement('iframe');
       iframe.src = `https://www.tiktok.com/embed/v2/${videoId}`;
+      iframe.title = `${charName}${label ? ', ' + label : ''} (TikTok)`;
       iframe.allow = 'encrypted-media';
       iframe.allowFullscreen = true;
-      iWrap.appendChild(iframe);
-      if (currentAudioEl && !currentAudioEl.paused) {
-        currentAudioEl.pause();
-        resetPlayerUI();
-      }
-      wrap.replaceChild(iWrap, placeholder);
-    }
 
-    placeholder.addEventListener('click', loadTikTok);
-    placeholder.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); loadTikTok(); }
+      iWrap.appendChild(iframe);
+      pauseModalAudio();
+      wrap.replaceChild(iWrap, placeholder);
     });
 
     wrap.appendChild(placeholder);
     return wrap;
   }
 
-  function renderVideos(videos: VideoClip[] | undefined, badge: 'fan' | 'official') {
+  function renderVideos(videos: VideoClip[] | undefined, badge: 'fan' | 'official', charName: string) {
     videosCont.innerHTML = '';
+    videosSec.querySelector('.char-modal__audio-track-note')?.remove();
+
     if (!videos || videos.length === 0) {
       videosSec.style.display = 'none';
       return;
     }
+
     videosSec.style.display = '';
-    videos.forEach((v) => {
-      if (v.type === 'youtube') {
-        videosCont.appendChild(makeYouTubeItem(v.id, v.label));
-      } else if (v.type === 'tiktok') {
-        videosCont.appendChild(makeTikTokItem(v.id, v.label));
-      }
-    });
-
-    // Dla oficjalnego dubbingu — podpowiedź o ścieżce dźwiękowej
-    const existingNote = videosSec.querySelector('.char-modal__audio-track-note');
-    if (existingNote) existingNote.remove();
-
-    if (badge === 'official') {
-      const note = document.createElement('p');
-      note.className = 'char-modal__audio-track-note';
-      note.innerHTML = `
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="10"/>
-          <line x1="12" y1="8" x2="12" y2="12"/>
-          <line x1="12" y1="16" x2="12.01" y2="16"/>
-        </svg>
-        W ustawieniach wideo przełącz ścieżkę dźwiękową na język polski.
-      `;
-      videosSec.appendChild(note);
+    for (const video of videos) {
+      const item =
+        video.type === 'youtube'
+          ? makeYouTubeItem(video.id, charName, video.label)
+          : makeTikTokItem(video.id, charName, video.label);
+      videosCont.appendChild(item);
     }
-  }
 
-  // ── Open / Close ──────────────────────────────────────────────────────────────
-  let previouslyFocused: HTMLElement | null = null;
+    if (badge !== 'official') return;
+
+    const note = document.createElement('p');
+    note.className = 'char-modal__audio-track-note';
+    note.innerHTML = `
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="10"/>
+        <line x1="12" y1="8" x2="12" y2="12"/>
+        <line x1="12" y1="16" x2="12.01" y2="16"/>
+      </svg>
+      W ustawieniach wideo przełącz ścieżkę dźwiękową na język polski.
+    `;
+    videosSec.appendChild(note);
+  }
 
   function openModal(charId: string) {
     const char = allChars.find((c) => c.id === charId);
     if (!char) return;
 
-    previouslyFocused = document.activeElement as HTMLElement;
+    if (closeHideTimer !== null) {
+      clearTimeout(closeHideTimer);
+      closeHideTimer = null;
+    }
+    if (openFocusTimer !== null) {
+      clearTimeout(openFocusTimer);
+      openFocusTimer = null;
+    }
+
+    previouslyFocused = document.activeElement as HTMLElement | null;
 
     nameEl.textContent = char.name;
     sourceEl.textContent = char.source;
     imageEl.src = char.imageSrc;
+    imageEl.width = char.imageWidth;
+    imageEl.height = char.imageHeight;
     imageEl.alt = `${char.name} z ${char.source}`;
 
     badgeEl.textContent = char.badgeLabel;
-    badgeEl.className = 'char-card__badge ' +
-      (char.badge === 'fan' ? 'char-card__badge--fan' : 'char-card__badge--official');
+    badgeEl.className = `char-card__badge ${char.badge === 'fan' ? 'char-card__badge--fan' : 'char-card__badge--official'}`;
 
     resetPlayerUI();
     initModalPlayer(char.audioId, char.name);
 
-    // Bug 1: synchronizuj ikony ze stanem audio — jeśli audio już gra (np. z karty),
-    // modal powinien od razu pokazywać ikonę Pause, nie Play
     const activeAudio = document.getElementById(char.audioId) as HTMLAudioElement | null;
     if (activeAudio && !activeAudio.paused) {
-      // Przejmij własność audio od karty — karta zresetuje swoje ikony
       document.dispatchEvent(new CustomEvent('char-modal-audio-takeover', { detail: { audioId: char.audioId } }));
       setPlayingUI(true);
-      // Poinformuj floating player o zmianie kontekstu
-      document.dispatchEvent(new CustomEvent('fp:play', {
-        detail: { audioEl: activeAudio, title: char.name, section: 'dubbing' },
-      }));
+      syncProgressUI(activeAudio);
+      document.dispatchEvent(
+        new CustomEvent('fp:play', {
+          detail: { audioEl: activeAudio, title: char.name, section: 'dubbing' },
+        })
+      );
     }
 
-    renderVideos(char.videos, char.badge);
+    renderVideos(char.videos, char.badge, char.name);
 
     overlay.removeAttribute('hidden');
     requestAnimationFrame(() => {
       requestAnimationFrame(() => overlay.classList.add('open'));
     });
     document.body.style.overflow = 'hidden';
-    setTimeout(() => closeBtn.focus(), 320);
+    openFocusTimer = window.setTimeout(() => {
+      openFocusTimer = null;
+      closeBtn.focus();
+    }, 320);
   }
 
   function closeModal() {
-    overlay.classList.remove('open');
-
-    if (currentAudioEl && !currentAudioEl.paused) {
-      currentAudioEl.pause();
-      resetPlayerUI();
+    if (openFocusTimer !== null) {
+      clearTimeout(openFocusTimer);
+      openFocusTimer = null;
     }
 
-    // Zatrzymaj filmy — usuń iframy
-    videosCont.querySelectorAll('iframe').forEach((f) => {
-      f.closest('.char-modal__iframe-wrap')?.remove();
+    overlay.classList.remove('open');
+    pauseModalAudio();
+    cleanupModalAudio();
+    document.dispatchEvent(new CustomEvent('char-modal-closed'));
+
+    videosCont.querySelectorAll('iframe').forEach((frame) => {
+      frame.closest('.char-modal__iframe-wrap')?.remove();
     });
 
     document.body.style.overflow = '';
-    setTimeout(() => {
+    if (closeHideTimer !== null) clearTimeout(closeHideTimer);
+    closeHideTimer = window.setTimeout(() => {
+      closeHideTimer = null;
       overlay.setAttribute('hidden', '');
       previouslyFocused?.focus();
     }, 320);
   }
 
-  // ── Zdarzenia ─────────────────────────────────────────────────────────────────
-
-  document.addEventListener('click', (e) => {
-    const btn = (e.target as Element).closest('[data-open-char-modal]') as HTMLElement | null;
-    if (btn?.dataset.openCharModal) openModal(btn.dataset.openCharModal);
-  });
-
-  closeBtn.addEventListener('click', closeModal);
-  overlay.addEventListener('click', (e) => { if (e.target === overlay) closeModal(); });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && overlay.classList.contains('open')) closeModal();
-  });
-
-  // Focus trap
-  modal.addEventListener('keydown', (e) => {
+  function trapModalFocus(e: KeyboardEvent) {
     if (e.key !== 'Tab') return;
     const focusable = Array.from(
       modal.querySelectorAll<HTMLElement>(
         'button:not([disabled]), [href], input, [tabindex]:not([tabindex="-1"])'
       )
     );
+    if (focusable.length === 0) return;
+
     const first = focusable[0];
-    const last  = focusable[focusable.length - 1];
+    const last = focusable[focusable.length - 1];
+
     if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault(); last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault(); first.focus();
+      e.preventDefault();
+      last.focus();
+      return;
     }
+    if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+
+  document.addEventListener('click', (e) => {
+    const btn = (e.target as Element).closest<HTMLElement>('[data-open-char-modal]');
+    if (btn?.dataset.openCharModal) openModal(btn.dataset.openCharModal);
   });
 
-  // Globalny page player zatrzymuje się gdy modal przejmuje audio
-  document.addEventListener('char-modal-audio-takeover', (e: Event) => {
-    // Sygnał obsługiwany przez index.astro
+  closeBtn.addEventListener('click', closeModal);
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) closeModal();
   });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && overlay.classList.contains('open')) closeModal();
+  });
+  modal.addEventListener('keydown', trapModalFocus);
 </script>

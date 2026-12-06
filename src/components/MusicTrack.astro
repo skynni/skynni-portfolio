@@ -24,6 +24,7 @@ const hasAcapella = Boolean(track.acapellaSrc);
           data-track-id={track.id}
         >
           <button
+            type="button"
             class="version-toggle__btn version-toggle__btn--active"
             id={`${track.id}-btn-normal`}
             data-version="normal"
@@ -33,6 +34,7 @@ const hasAcapella = Boolean(track.acapellaSrc);
             Normalna
           </button>
           <button
+            type="button"
             class="version-toggle__btn"
             id={`${track.id}-btn-acapella`}
             data-version="acapella"
@@ -55,7 +57,7 @@ const hasAcapella = Boolean(track.acapellaSrc);
         playBtnId={`play-${track.audioId.replace('audio-', '')}`}
         playBtnLabel={`Odtwórz utwór: ${track.title}`}
         playerClass="player--inline"
-        regionLabel={`Odtwarzacz - ${track.title}`}
+        regionLabel={`Odtwarzacz: ${track.title}`}
       />
     </div>
     <!-- Wersja a cappella (tylko jeśli istnieje) -->
@@ -67,7 +69,7 @@ const hasAcapella = Boolean(track.acapellaSrc);
           playBtnId={`play-${track.audioId.replace('audio-', '')}-acapella`}
           playBtnLabel={`Odtwórz wersję a cappella: ${track.title}`}
           playerClass="player--inline"
-          regionLabel={`Odtwarzacz A cappella - ${track.title}`}
+          regionLabel={`Odtwarzacz a cappella: ${track.title}`}
         />
       </div>
     )}

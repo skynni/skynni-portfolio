@@ -18,7 +18,8 @@ import { socials } from '../data/socials';
   <!-- HERO -->
   <Hero />
 
-  <!-- DUBBING -->
+  <main id="main-content">
+    <!-- DUBBING -->
   <section class="section dubbing" id="dubbing" aria-labelledby="dubbing-heading">
     <div class="container">
       <div class="section__header">
@@ -42,14 +43,29 @@ import { socials } from '../data/socials';
         <div class="latest-production__head">
           <span class="latest-production__badge">Nowość</span>
         </div>
-        <div class="latest-production__video">
-          <iframe
-            src="https://www.youtube.com/embed/1HQsZm9FxkU?enablejsapi=1"
-            title="ADVENTURES OF QUILBERT QUAIL: PILOT"
-            loading="lazy"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowfullscreen
-          ></iframe>
+        <div class="latest-production__video" id="latest-production-video" data-yt-id="1HQsZm9FxkU">
+          <button
+            type="button"
+            class="char-modal__video-thumb latest-production__facade"
+            id="latest-production-facade"
+            aria-label="Odtwórz wideo: ADVENTURES OF QUILBERT QUAIL: PILOT"
+          >
+            <img
+              src="https://img.youtube.com/vi/1HQsZm9FxkU/maxresdefault.jpg"
+              alt="Miniatura wideo: ADVENTURES OF QUILBERT QUAIL: PILOT"
+              width="1280"
+              height="720"
+              loading="lazy"
+              decoding="async"
+            />
+            <div class="char-modal__video-play-btn" aria-hidden="true">
+              <div class="char-modal__video-play-icon">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <polygon points="5,3 19,12 5,21" />
+                </svg>
+              </div>
+            </div>
+          </button>
         </div>
         <div class="latest-production__info">
           <p class="latest-production__title">ADVENTURES OF QUILBERT QUAIL: PILOT</p>
@@ -122,6 +138,7 @@ import { socials } from '../data/socials';
               <a
                 href={social.href}
                 target="_blank"
+                rel="noopener noreferrer"
                 class="social-pill"
                 id={social.id}
                 role="listitem"
@@ -137,92 +154,99 @@ import { socials } from '../data/socials';
             href="mailto:skynni.poczta@gmail.com"
             class="social-pill social-pill--email"
             id="social-email"
-            role="link"
-            aria-label="Wyślij email"
+            aria-label="Wyślij e-mail"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
               <polyline points="22,6 12,13 2,6"></polyline>
             </svg>
-            Email
+            E-mail
           </a>
           <p class="kontakt__email-address">skynni.poczta@gmail.com</p>
         </div>
 
-        <p class="kontakt__note">© 2026 Damian "skynni" Pająk. Wszelkie prawa zastrzeżone.</p>
       </div>
     </div>
   </section>
+  </main>
+
+  <footer class="site-footer">
+    <p class="kontakt__note">© 2026 Damian "skynni" Pająk. Wszelkie prawa zastrzeżone.</p>
+  </footer>
   <!-- FLOATING PLAYER -->
   <FloatingPlayer />
 </Layout>
 
 <script>
-  // ── AUDIO PLAYER ENGINE ───────────────────────────────────────────────────────
-  // Global state: tylko jeden odtwarzacz aktywny na raz
+  import {
+    calculateSeekRatio,
+    formatTime,
+    prefersReducedMotion,
+    seekAudioByKey,
+  } from '../scripts/audioUtils';
+
   interface PlayerState {
     audioEl: HTMLAudioElement;
     resetUI: () => void;
   }
 
-  let currentPlayer: PlayerState | null = null;
-
-  function formatTime(secs: number): string {
-    if (!isFinite(secs) || isNaN(secs)) return '0:00';
-    const m = Math.floor(secs / 60);
-    const s = Math.floor(secs % 60).toString().padStart(2, '0');
-    return `${m}:${s}`;
+  interface AudioMeta {
+    title: string;
+    section: string;
   }
 
-  // ── Floating Player — metadane nagrań ────────────────────────────────────────
-  // Mapa audioId → { title, section } używana do wyświetlenia tytułu
-  // w pływającym playerze.
-  interface AudioMeta { title: string; section: string; }
-  const AUDIO_META: Record<string, AudioMeta> = {};
+  let currentPlayer: PlayerState | null = null;
+  let modalOwnedAudioId: string | null = null;
 
-  // Wypełnij z tracków muzycznych
-  document.querySelectorAll<HTMLElement>('.music-track').forEach((el) => {
-    const titleEl = el.querySelector('.music-track__title');
-    const title = titleEl?.textContent?.trim() ?? 'Utwór';
-    el.querySelectorAll<HTMLAudioElement>('audio').forEach((audio) => {
-      if (audio.id) AUDIO_META[audio.id] = { title, section: 'muzyka' };
-    });
-  });
+  function collectAudioMeta(): Record<string, AudioMeta> {
+    const meta: Record<string, AudioMeta> = {};
+    const groups: Array<{ cardSelector: string; titleSelector: string; fallback: string; section: string }> = [
+      { cardSelector: '.music-track', titleSelector: '.music-track__title', fallback: 'Utwór', section: 'muzyka' },
+      { cardSelector: '.lektor-card', titleSelector: '.lektor-card__title', fallback: 'Nagranie lektorskie', section: 'lektorstwo' },
+      { cardSelector: '.char-card', titleSelector: '.char-card__name', fallback: 'Postać', section: 'dubbing' },
+    ];
 
-  // Wypełnij z kart lektorskich
-  document.querySelectorAll<HTMLElement>('.lektor-card').forEach((el) => {
-    const titleEl = el.querySelector('.lektor-card__title');
-    const title = titleEl?.textContent?.trim() ?? 'Nagranie lektorskie';
-    el.querySelectorAll<HTMLAudioElement>('audio').forEach((audio) => {
-      if (audio.id) AUDIO_META[audio.id] = { title, section: 'lektorstwo' };
-    });
-  });
+    for (const group of groups) {
+      document.querySelectorAll<HTMLElement>(group.cardSelector).forEach((el) => {
+        const title = el.querySelector(group.titleSelector)?.textContent?.trim() ?? group.fallback;
+        el.querySelectorAll<HTMLAudioElement>('audio').forEach((audio) => {
+          if (audio.id) meta[audio.id] = { title, section: group.section };
+        });
+      });
+    }
 
-  // Wypełnij z kart postaci (dubbing)
-  document.querySelectorAll<HTMLElement>('.char-card').forEach((el) => {
-    const titleEl = el.querySelector('.char-card__name');
-    const title = titleEl?.textContent?.trim() ?? 'Postać';
-    el.querySelectorAll<HTMLAudioElement>('audio').forEach((audio) => {
-      if (audio.id) AUDIO_META[audio.id] = { title, section: 'dubbing' };
-    });
-  });
+    return meta;
+  }
 
-  function emitFpPlay(audioEl: HTMLAudioElement) {
+  const AUDIO_META = collectAudioMeta();
+
+  function emitFloatingPlayer(audioEl: HTMLAudioElement) {
     const meta = AUDIO_META[audioEl.id];
-    document.dispatchEvent(new CustomEvent('fp:play', {
-      detail: {
-        audioEl,
-        title: meta?.title ?? 'Nagranie',
-        section: meta?.section ?? 'lektorstwo',
-      },
-    }));
+    document.dispatchEvent(
+      new CustomEvent('fp:play', {
+        detail: {
+          audioEl,
+          title: meta?.title ?? 'Nagranie',
+          section: meta?.section ?? 'lektorstwo',
+        },
+      })
+    );
+  }
+
+  function stopCurrentPlayer(exceptAudioEl?: HTMLAudioElement) {
+    if (!currentPlayer || currentPlayer.audioEl === exceptAudioEl) return;
+    currentPlayer.audioEl.pause();
+    currentPlayer.resetUI();
+    currentPlayer = null;
   }
 
   function initPlayer(playerEl: HTMLElement) {
     const audioId = playerEl.dataset.audio;
     if (!audioId) return;
-    const audioEl = document.getElementById(audioId) as HTMLAudioElement | null;
-    if (!audioEl) return;
+
+    const foundAudio = document.getElementById(audioId) as HTMLAudioElement | null;
+    if (!foundAudio) return;
+    const audioEl: HTMLAudioElement = foundAudio;
 
     const btn = playerEl.querySelector<HTMLButtonElement>('.player__btn');
     const track = playerEl.querySelector<HTMLElement>('.player__track');
@@ -246,82 +270,76 @@ import { socials } from '../data/socials';
       track!.setAttribute('aria-valuenow', '0');
     }
 
-    // Play/pause
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
+    function startPlayback() {
+      modalOwnedAudioId = null;
+      stopCurrentPlayer(audioEl);
 
-      if (currentPlayer && currentPlayer.audioEl !== audioEl) {
-        currentPlayer.audioEl.pause();
-        currentPlayer.resetUI();
-        currentPlayer = null;
-      }
-
-      if (audioEl.paused) {
-        // Bug 2: ustaw UI dopiero po potwierdzeniu sukcesu play()
-        audioEl.play().then(() => {
+      audioEl
+        .play()
+        .then(() => {
           setPlayingUI(true);
           currentPlayer = { audioEl, resetUI };
-          emitFpPlay(audioEl);
-        }).catch(() => {
-          // Odtwarzanie nie powiodło się — cofnij UI do stanu Stop
+          emitFloatingPlayer(audioEl);
+        })
+        .catch(() => {
           resetUI();
           currentPlayer = null;
         });
-      } else {
-        audioEl.pause();
-        setPlayingUI(false);
-        currentPlayer = null;
+    }
+
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (audioEl.paused) {
+        startPlayback();
+        return;
       }
+      audioEl.pause();
+      setPlayingUI(false);
+      if (currentPlayer?.audioEl === audioEl) currentPlayer = null;
     });
 
-    // Progress bar update
+    // Synchronizacja stanu UI z FloatingPlayerem (pauza, wznowienie, zamknięcie)
+    audioEl.addEventListener('play', () => {
+      if (modalOwnedAudioId === audioEl.id) return;
+      stopCurrentPlayer(audioEl);
+      setPlayingUI(true);
+      currentPlayer = { audioEl, resetUI };
+    });
+
+    audioEl.addEventListener('pause', () => {
+      setPlayingUI(false);
+      if (currentPlayer?.audioEl === audioEl) currentPlayer = null;
+    });
+
     audioEl.addEventListener('timeupdate', () => {
       if (!audioEl.duration) return;
       const pct = (audioEl.currentTime / audioEl.duration) * 100;
-      progress.style.width = pct + '%';
+      progress.style.width = `${pct}%`;
       timeEl.textContent = `${formatTime(audioEl.currentTime)} / ${formatTime(audioEl.duration)}`;
       track.setAttribute('aria-valuenow', String(Math.round(pct)));
     });
 
-    // Load duration
     audioEl.addEventListener('loadedmetadata', () => {
       timeEl.textContent = `0:00 / ${formatTime(audioEl.duration)}`;
     });
 
-    // Ended
     audioEl.addEventListener('ended', () => {
       resetUI();
-      currentPlayer = null;
+      if (currentPlayer?.audioEl === audioEl) currentPlayer = null;
     });
 
-    // Seek on track click
     track.addEventListener('click', (e) => {
       if (!audioEl.duration) return;
-      const rect = track.getBoundingClientRect();
-      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-      audioEl.currentTime = ratio * audioEl.duration;
-      if (audioEl.paused) {
-        // Bug 2: ustaw UI dopiero po potwierdzeniu sukcesu play()
-        audioEl.play().then(() => {
-          setPlayingUI(true);
-          currentPlayer = { audioEl, resetUI };
-          emitFpPlay(audioEl);
-        }).catch(() => {
-          resetUI();
-          currentPlayer = null;
-        });
-      }
+      audioEl.currentTime = calculateSeekRatio(track, e.clientX) * audioEl.duration;
+      if (audioEl.paused) startPlayback();
+    });
+
+    track.addEventListener('keydown', (e) => {
+      seekAudioByKey(audioEl, e);
     });
   }
 
-  // Inicjalizuj wszystkie playery (z wyjątkiem playera modalnego — ma własną logikę)
-  document.querySelectorAll<HTMLElement>('.player').forEach((el) => {
-    if (el.id === 'char-modal-player') return;
-    initPlayer(el);
-  });
-
-  // ── VERSION TOGGLE (normalna / a cappella) ────────────────────────────────
-  document.querySelectorAll<HTMLElement>('.version-toggle').forEach((toggle) => {
+  function initVersionToggle(toggle: HTMLElement) {
     const trackId = toggle.dataset.trackId;
     if (!trackId) return;
 
@@ -333,14 +351,11 @@ import { socials } from '../data/socials';
     if (!btnNormal || !btnAcapella || !playerNormal || !playerAcapella) return;
 
     function switchVersion(version: 'normal' | 'acapella') {
-      // Zatrzymaj aktywny audio jeśli należy do tego tracka
       if (currentPlayer) {
         const normalAudioId = playerNormal!.querySelector<HTMLAudioElement>('audio')?.id;
         const acaAudioId = playerAcapella!.querySelector<HTMLAudioElement>('audio')?.id;
         if (currentPlayer.audioEl.id === normalAudioId || currentPlayer.audioEl.id === acaAudioId) {
-          currentPlayer.audioEl.pause();
-          currentPlayer.resetUI();
-          currentPlayer = null;
+          stopCurrentPlayer();
         }
       }
 
@@ -356,73 +371,127 @@ import { socials } from '../data/socials';
 
     btnNormal.addEventListener('click', () => switchVersion('normal'));
     btnAcapella.addEventListener('click', () => switchVersion('acapella'));
-  });
+  }
 
-  // Gdy modal przejmuje audio — resetuj zawsze ikony karty,
-  // ale zatrzymuj audio tylko jeśli to INNY element
-  // (gdy modal dziedziczy ten sam audio, nie przerywaj odtwarzania)
-  document.addEventListener('char-modal-audio-takeover', (e: Event) => {
-    const detail = (e as CustomEvent<{ audioId: string }>).detail;
-    if (currentPlayer) {
-      if (currentPlayer.audioEl.id !== detail.audioId) {
-        // Inny audio — zatrzymaj go
-        currentPlayer.audioEl.pause();
-      }
-      // Zawsze resetuj ikony karty
-      currentPlayer.resetUI();
-      currentPlayer = null;
-    }
-  });
+  function initLatestProduction() {
+    const videoWrap = document.getElementById('latest-production-video');
+    if (!videoWrap) return;
 
-  // ── SCENY Z FILMU — przewijanie osadzonego YouTube ────────────────────────────
-  document.querySelectorAll<HTMLAnchorElement>('.scene-link').forEach((link) => {
-    link.addEventListener('click', (e) => {
-      const iframe = document.querySelector<HTMLIFrameElement>('.latest-production__video iframe');
-      if (!iframe?.contentWindow) return; // fallback: otwórz link normalnie
-      e.preventDefault();
-      const sec = Number(link.dataset.seek);
-      const send = (func: string, args: unknown[] = []) =>
-        iframe.contentWindow!.postMessage(JSON.stringify({ event: 'command', func, args }), '*');
-      send('seekTo', [sec, true]);
-      send('playVideo');
-      iframe.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const facade = document.getElementById('latest-production-facade');
+    const thumbImg = facade?.querySelector<HTMLImageElement>('img');
+
+    thumbImg?.addEventListener('error', () => {
+      const ytId = videoWrap.dataset.ytId;
+      if (ytId) thumbImg.src = `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`;
     });
-  });
 
-  // ── SCROLL REVEAL ─────────────────────────────────────────────────────────────
-  const revealEls = document.querySelectorAll<HTMLElement>(
-    '.section__header, .char-card, .music-track, .lektor-card, .kontakt__body'
-  );
+    function mountYouTube(startSec?: number): HTMLIFrameElement | null {
+      const existing = videoWrap!.querySelector<HTMLIFrameElement>('iframe');
+      if (existing) return existing;
 
-  revealEls.forEach((el) => el.classList.add('reveal'));
+      const ytId = videoWrap!.dataset.ytId;
+      if (!ytId) return null;
 
-  const charGrid = document.getElementById('characters-grid');
-  const musicList = document.getElementById('music-list');
-  const lektorGrid = document.getElementById('lektor-grid');
-
-  [charGrid, musicList, lektorGrid].forEach((grid) => {
-    if (grid) grid.classList.add('reveal-stagger');
-  });
-
-  charGrid?.querySelectorAll<HTMLElement>('.char-card').forEach((el) => el.classList.remove('reveal'));
-  musicList?.querySelectorAll<HTMLElement>('.music-track').forEach((el) => el.classList.remove('reveal'));
-  lektorGrid?.querySelectorAll<HTMLElement>('.lektor-card').forEach((el) => el.classList.remove('reveal'));
-
-  const revealObserver = new IntersectionObserver(
-    (entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('visible');
-          revealObserver.unobserve(entry.target);
-        }
+      const params = new URLSearchParams({
+        enablejsapi: '1',
+        autoplay: '1',
+        rel: '0',
       });
-    },
-    { threshold: 0.1, rootMargin: '0px 0px -60px 0px' }
-  );
+      if (typeof startSec === 'number' && startSec > 0) {
+        params.set('start', String(startSec));
+      }
 
-  document.querySelectorAll('.reveal, .reveal-stagger').forEach((el) => {
-    revealObserver.observe(el);
+      const iframe = document.createElement('iframe');
+      iframe.src = `https://www.youtube-nocookie.com/embed/${ytId}?${params.toString()}`;
+      iframe.title = 'ADVENTURES OF QUILBERT QUAIL: PILOT';
+      iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
+      iframe.allowFullscreen = true;
+
+      stopCurrentPlayer();
+      videoWrap!.innerHTML = '';
+      videoWrap!.appendChild(iframe);
+      return iframe;
+    }
+
+    facade?.addEventListener('click', () => {
+      mountYouTube();
+    });
+
+    document.querySelectorAll<HTMLAnchorElement>('.scene-link').forEach((link) => {
+      link.addEventListener('click', (e) => {
+        e.preventDefault();
+        const sec = Number(link.dataset.seek);
+        const scrollBehavior: ScrollBehavior = prefersReducedMotion() ? 'auto' : 'smooth';
+        const existingIframe = videoWrap.querySelector<HTMLIFrameElement>('iframe');
+
+        if (existingIframe?.contentWindow) {
+          const send = (func: string, args: unknown[] = []) =>
+            existingIframe.contentWindow!.postMessage(JSON.stringify({ event: 'command', func, args }), '*');
+          send('seekTo', [sec, true]);
+          send('playVideo');
+          existingIframe.scrollIntoView({ behavior: scrollBehavior, block: 'center' });
+          return;
+        }
+
+        mountYouTube(sec)?.scrollIntoView({ behavior: scrollBehavior, block: 'center' });
+      });
+    });
+  }
+
+  function initScrollReveal() {
+    const revealEls = document.querySelectorAll<HTMLElement>(
+      '.section__header, .char-card, .music-track, .lektor-card, .kontakt__body'
+    );
+    revealEls.forEach((el) => el.classList.add('reveal'));
+
+    const staggerGrids: Array<{ id: string; itemSelector: string }> = [
+      { id: 'characters-grid', itemSelector: '.char-card' },
+      { id: 'music-list', itemSelector: '.music-track' },
+      { id: 'lektor-grid', itemSelector: '.lektor-card' },
+    ];
+
+    for (const { id, itemSelector } of staggerGrids) {
+      const grid = document.getElementById(id);
+      if (!grid) continue;
+      grid.classList.add('reveal-stagger');
+      grid.querySelectorAll<HTMLElement>(itemSelector).forEach((el) => el.classList.remove('reveal'));
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          entry.target.classList.add('visible');
+          observer.unobserve(entry.target);
+        }
+      },
+      { threshold: 0.1, rootMargin: '0px 0px -60px 0px' }
+    );
+
+    document.querySelectorAll('.reveal, .reveal-stagger').forEach((el) => observer.observe(el));
+  }
+
+  // Przejęcie kontroli nad audio przez modal postaci
+  document.addEventListener('char-modal-audio-takeover', (e: Event) => {
+    const { audioId } = (e as CustomEvent<{ audioId: string }>).detail;
+    modalOwnedAudioId = audioId;
+    if (!currentPlayer) return;
+    if (currentPlayer.audioEl.id !== audioId) {
+      currentPlayer.audioEl.pause();
+    }
+    currentPlayer.resetUI();
+    currentPlayer = null;
   });
 
-  console.log('%cskynni portfolio | Cześć! 👋', 'font-size:14px;font-family:monospace;color:#1a1a1a');
+  document.addEventListener('char-modal-closed', () => {
+    modalOwnedAudioId = null;
+  });
+
+  // Inicjalizacja komponentów strony
+  document.querySelectorAll<HTMLElement>('.player').forEach((el) => {
+    if (el.id !== 'char-modal-player') initPlayer(el);
+  });
+  document.querySelectorAll<HTMLElement>('.version-toggle').forEach(initVersionToggle);
+  initLatestProduction();
+  initScrollReveal();
 </script>
