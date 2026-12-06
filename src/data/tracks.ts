@@ -41,7 +41,7 @@ export const tracks: Track[] = [
   {
     id: 'track-4',
     num: '04',
-    title: 'Hazbin Guarantee (Trust Us) (Polish Cover) - fragment',
+    title: 'Hazbin Guarantee (Trust Us) (Polish Cover, fragment)',
     genre: 'Musical: fragment piosenki z Hazbin Hotel z moją partią wokalną jako Valentino.',
     audioId: 'audio-music-4',
     audioSrc: '/assets/audio/muzyka/guarantee.mp3',

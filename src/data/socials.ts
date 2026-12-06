@@ -4,7 +4,6 @@ export interface Social {
   href: string;
   label: string;
   icon: string; // SVG innerHTML
-  extraClass?: string;
 }
 
 export const socials: Social[] = [
