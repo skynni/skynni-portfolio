@@ -17,6 +17,7 @@ Statyczne portfolio Astro 5 (czysty CSS w `src/styles/global.css`, bez framework
 
 ## Konwencje i pułapki
 - Odtwarzacze (`index.astro`, `CharModal`, `FloatingPlayer`) synchronizują stan przez zdarzenia `fp:play`, `char-modal-audio-takeover`, `char-modal-closed` oraz natywne `play`/`pause` na `<audio>`.
+- Motyw sezonowy działa automatycznie 1.12–6.01 (podgląd `?winter=1`, główny wyłącznik `WINTER_ENABLED` w `src/config/seasonal.ts`, izolowane `winter.css` i `WinterOverlay.astro`).
 - W atrybutach meta/OG i JSON-LD zapisuj alias w nawiasie `(skynni)` i stosuj polską wielkość liter (sentence case).
 
 ## Weryfikacja
