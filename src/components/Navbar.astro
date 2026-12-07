@@ -1,5 +1,6 @@
 ---
 // Navbar.astro — stała nawigacja z hamburgerem i przełącznikiem motywu
+import { WINTER_ENABLED } from '../config/seasonal';
 ---
 
 <nav class="nav" id="main-nav" aria-label="Nawigacja główna">
@@ -17,6 +18,21 @@
   </ul>
 
   <div class="nav__controls">
+    {
+      WINTER_ENABLED && (
+        <button
+          type="button"
+          class="theme-toggle snow-toggle"
+          id="snow-toggle-btn"
+          aria-label="Wyłącz padający śnieg"
+          aria-pressed="true"
+          title="Włącz lub wyłącz padający śnieg"
+        >
+          <span class="icon-snow" aria-hidden="true"></span>
+        </button>
+      )
+    }
+
     <!-- Przycisk przełącznika motywu -->
     <button
       type="button"
@@ -51,10 +67,12 @@
 </nav>
 
 <script>
+  import { WINTER_STORAGE_KEY } from '../config/seasonal';
   import { prefersReducedMotion, writeStorage } from '../scripts/audioUtils';
 
   const nav = document.getElementById('main-nav')!;
   const themeBtn = document.getElementById('theme-toggle-btn')!;
+  const snowBtn = document.getElementById('snow-toggle-btn');
   const themeMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
   const hamburger = document.getElementById('hamburger-btn')!;
   const navLinksList = document.querySelector<HTMLElement>('.nav__links')!;
@@ -132,8 +150,23 @@
     scrollRafId = requestAnimationFrame(step);
   }
 
+  function syncSnowToggle(isActive: boolean) {
+    if (!snowBtn) return;
+    snowBtn.setAttribute('aria-pressed', String(isActive));
+    snowBtn.setAttribute('aria-label', isActive ? 'Wyłącz padający śnieg' : 'Włącz padający śnieg');
+    snowBtn.setAttribute('title', isActive ? 'Wyłącz padający śnieg' : 'Włącz padający śnieg');
+  }
+
   // Motyw
   syncThemeMeta(document.documentElement.classList.contains('dark'));
+  syncSnowToggle(document.documentElement.classList.contains('theme-winter'));
+
+  snowBtn?.addEventListener('click', () => {
+    const isActive = document.documentElement.classList.toggle('theme-winter');
+    syncSnowToggle(isActive);
+    writeStorage(WINTER_STORAGE_KEY, isActive ? 'on' : 'off');
+    document.dispatchEvent(new CustomEvent('winter:toggle'));
+  });
 
   themeBtn.addEventListener('click', () => {
     const isDark = document.documentElement.classList.toggle('dark');

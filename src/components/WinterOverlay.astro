@@ -1,0 +1,337 @@
+---
+// WinterOverlay.astro — izolowana warstwa opadu śniegu w tle (desktop > 768 px)
+---
+
+<canvas id="winter-snow-canvas" class="winter-snow" aria-hidden="true"></canvas>
+
+<script>
+  interface Snowflake {
+    x: number;
+    y: number;
+    size: number;
+    speedY: number;
+    driftAmp: number;
+    driftFreq: number;
+    phase: number;
+    alpha: number;
+    variant: number; // 0..2 = kryształ, -1 = drobny pyłek
+    rotation: number;
+    rotSpeed: number;
+  }
+
+  const FLAKE_COUNT = 38;
+  const FLAKE_MARGIN = 24;
+  const LIGHT_FLAKE_COLOR = '#6e9ac9';
+  const DARK_FLAKE_COLOR = '#eef6ff';
+  const LIGHT_SPECK_RGB = '110, 154, 201';
+  const DARK_SPECK_RGB = '238, 246, 255';
+
+  function rand(min: number, max: number): number {
+    return min + Math.random() * (max - min);
+  }
+
+  function drawBranchPair(
+    c: CanvasRenderingContext2D,
+    yStart: number,
+    dx: number,
+    yEnd: number
+  ) {
+    c.moveTo(0, yStart);
+    c.lineTo(-dx, yEnd);
+    c.moveTo(0, yStart);
+    c.lineTo(dx, yEnd);
+  }
+
+  function drawCrystalArm(c: CanvasRenderingContext2D, armLen: number, variant: number) {
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.lineTo(0, -armLen);
+    c.stroke();
+
+    if (variant === 0) {
+      c.lineWidth = 1.25;
+      c.beginPath();
+      drawBranchPair(c, -armLen * 0.45, 4.2, -armLen * 0.68);
+      drawBranchPair(c, -armLen * 0.72, 3.2, -armLen * 0.92);
+      c.stroke();
+      return;
+    }
+
+    if (variant === 1) {
+      c.lineWidth = 1.3;
+      c.beginPath();
+      drawBranchPair(c, -armLen * 0.58, 4.6, -armLen * 0.82);
+      c.stroke();
+      return;
+    }
+
+    c.beginPath();
+    c.arc(0, -armLen, 1.8, 0, Math.PI * 2);
+    c.fill();
+    c.lineWidth = 1.2;
+    c.beginPath();
+    drawBranchPair(c, -armLen * 0.55, 3.4, -armLen * 0.76);
+    c.stroke();
+  }
+
+  function drawHexCore(c: CanvasRenderingContext2D, radius: number) {
+    c.lineWidth = 1.2;
+    c.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3;
+      const px = Math.cos(a) * radius;
+      const py = Math.sin(a) * radius;
+      if (i === 0) c.moveTo(px, py);
+      else c.lineTo(px, py);
+    }
+    c.closePath();
+    c.stroke();
+  }
+
+  function createFlakeSprite(color: string, variant: number): HTMLCanvasElement {
+    const spriteSize = 40;
+    const half = spriteSize / 2;
+    const off = document.createElement('canvas');
+    off.width = spriteSize;
+    off.height = spriteSize;
+    const c = off.getContext('2d');
+    if (!c) return off;
+
+    c.translate(half, half);
+    c.strokeStyle = color;
+    c.fillStyle = color;
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    c.lineWidth = variant === 2 ? 1.8 : 1.5;
+
+    for (let i = 0; i < 6; i++) {
+      c.save();
+      c.rotate((i * Math.PI) / 3);
+      drawCrystalArm(c, 15, variant);
+      c.restore();
+    }
+
+    if (variant === 1) {
+      drawHexCore(c, 4.2);
+    }
+
+    return off;
+  }
+
+  function initWinterSnow(canvas: HTMLCanvasElement, context: CanvasRenderingContext2D) {
+    const mobileQuery = window.matchMedia('(max-width: 768px)');
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const muzykaEl = document.getElementById('muzyka');
+
+    let lightSprites: HTMLCanvasElement[] | null = null;
+    let darkSprites: HTMLCanvasElement[] | null = null;
+    let width = 0;
+    let height = 0;
+    let flakes: Snowflake[] = [];
+    let rafId: number | null = null;
+    let boundsRafId: number | null = null;
+    let resizeRafId: number | null = null;
+    let lastTime = 0;
+    let isDark = document.documentElement.classList.contains('dark');
+    let muzykaTop = Infinity;
+    let muzykaBottom = -Infinity;
+
+    const themeObserver = new MutationObserver(() => {
+      isDark = document.documentElement.classList.contains('dark');
+    });
+
+    function shouldAnimate(): boolean {
+      return (
+        document.documentElement.classList.contains('theme-winter') &&
+        !mobileQuery.matches &&
+        !motionQuery.matches &&
+        !document.hidden
+      );
+    }
+
+    function ensureSprites() {
+      if (lightSprites && darkSprites) return;
+      lightSprites = [0, 1, 2].map((v) => createFlakeSprite(LIGHT_FLAKE_COLOR, v));
+      darkSprites = [0, 1, 2].map((v) => createFlakeSprite(DARK_FLAKE_COLOR, v));
+    }
+
+    function updateMuzykaBounds() {
+      boundsRafId = null;
+      if (!muzykaEl) return;
+      const rect = muzykaEl.getBoundingClientRect();
+      muzykaTop = rect.top;
+      muzykaBottom = rect.bottom;
+    }
+
+    function createFlake(): Snowflake {
+      const isSpeck = Math.random() < 0.15;
+      return {
+        x: Math.random() * width,
+        y: Math.random() * (height + FLAKE_MARGIN * 2),
+        size: isSpeck ? rand(2.0, 3.2) : rand(10, 18),
+        speedY: isSpeck ? rand(14, 24) : rand(18, 34),
+        driftAmp: rand(12, 26),
+        driftFreq: rand(0.35, 0.75),
+        phase: Math.random() * Math.PI * 2,
+        alpha: isSpeck ? rand(0.18, 0.32) : rand(0.20, 0.44),
+        variant: isSpeck ? -1 : Math.floor(Math.random() * 3),
+        rotation: Math.random() * Math.PI * 2,
+        rotSpeed: rand(-0.6, 0.6),
+      };
+    }
+
+    function resize() {
+      const prevWidth = width;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      context.setTransform(dpr, 0, 0, dpr, 0, 0);
+      updateMuzykaBounds();
+
+      if (flakes.length === 0 && shouldAnimate()) {
+        flakes = Array.from({ length: FLAKE_COUNT }, () => createFlake());
+        return;
+      }
+
+      if (prevWidth > 0 && width !== prevWidth) {
+        const scale = width / prevWidth;
+        for (const f of flakes) {
+          f.x *= scale;
+        }
+      }
+    }
+
+    function drawFrame(now: number) {
+      if (!shouldAnimate()) {
+        stop();
+        return;
+      }
+
+      const dt = Math.max(0, Math.min((now - lastTime) / 1000, 0.05));
+      lastTime = now;
+      const elapsedSec = now / 1000;
+      const scrollY = window.scrollY;
+      const span = height + FLAKE_MARGIN * 2;
+
+      context.clearRect(0, 0, width, height);
+
+      for (let i = 0; i < flakes.length; i++) {
+        const f = flakes[i];
+        f.y += f.speedY * dt;
+        f.rotation += f.rotSpeed * dt;
+
+        // Zakotwiczenie płatków w przestrzeni dokumentu (nie „jadą” ze scrollem)
+        const screenY = ((((f.y - scrollY) % span) + span) % span) - FLAKE_MARGIN;
+        const drawX = f.x + Math.sin(elapsedSec * f.driftFreq + f.phase) * f.driftAmp;
+        const overDarkSurface = isDark || (screenY >= muzykaTop && screenY <= muzykaBottom);
+
+        if (f.variant === -1) {
+          const speckRgb = overDarkSurface ? DARK_SPECK_RGB : LIGHT_SPECK_RGB;
+          context.fillStyle = `rgba(${speckRgb}, ${f.alpha})`;
+          context.beginPath();
+          context.arc(drawX, screenY, f.size * 0.5, 0, Math.PI * 2);
+          context.fill();
+          continue;
+        }
+
+        const spriteSet = overDarkSurface ? darkSprites : lightSprites;
+        if (!spriteSet) continue;
+
+        const sprite = spriteSet[f.variant];
+        context.save();
+        context.globalAlpha = f.alpha;
+        context.translate(drawX, screenY);
+        context.rotate(f.rotation);
+        context.drawImage(sprite, -f.size / 2, -f.size / 2, f.size, f.size);
+        context.restore();
+      }
+
+      rafId = requestAnimationFrame(drawFrame);
+    }
+
+    function start() {
+      if (rafId !== null || !shouldAnimate()) return;
+      ensureSprites();
+      isDark = document.documentElement.classList.contains('dark');
+      themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class'],
+      });
+      resize();
+      lastTime = performance.now();
+      rafId = requestAnimationFrame(drawFrame);
+    }
+
+    function stop() {
+      if (rafId === null && boundsRafId === null && resizeRafId === null) return;
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      if (boundsRafId !== null) {
+        cancelAnimationFrame(boundsRafId);
+        boundsRafId = null;
+      }
+      if (resizeRafId !== null) {
+        cancelAnimationFrame(resizeRafId);
+        resizeRafId = null;
+      }
+      themeObserver.disconnect();
+      context.clearRect(0, 0, width, height);
+    }
+
+    function syncState() {
+      if (shouldAnimate()) {
+        start();
+      } else {
+        stop();
+      }
+    }
+
+    function scheduleResize() {
+      if (resizeRafId !== null) return;
+      resizeRafId = requestAnimationFrame(() => {
+        resizeRafId = null;
+        if (shouldAnimate()) {
+          resize();
+        } else {
+          stop();
+        }
+      });
+    }
+
+    window.addEventListener('resize', () => {
+      if (shouldAnimate()) {
+        scheduleResize();
+      } else {
+        stop();
+      }
+    });
+
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (boundsRafId !== null || rafId === null) return;
+        boundsRafId = requestAnimationFrame(updateMuzykaBounds);
+      },
+      { passive: true }
+    );
+
+    window.addEventListener('pagehide', stop);
+    window.addEventListener('pageshow', syncState);
+    document.addEventListener('visibilitychange', syncState);
+    document.addEventListener('winter:toggle', syncState);
+    mobileQuery.addEventListener('change', syncState);
+    motionQuery.addEventListener('change', syncState);
+
+    syncState();
+  }
+
+  if (document.documentElement.classList.contains('winter-season')) {
+    const canvas = document.getElementById('winter-snow-canvas') as HTMLCanvasElement | null;
+    const context = canvas?.getContext('2d') ?? null;
+    if (canvas && context) initWinterSnow(canvas, context);
+  }
+</script>

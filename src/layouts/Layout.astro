@@ -1,8 +1,16 @@
 ---
 // Layout.astro — główny layout z pełnym <head> SEO, OG, JSON-LD, fontami
 import Navbar from '../components/Navbar.astro';
+import { WINTER_ENABLED, WINTER_RANGE, WINTER_STORAGE_KEY } from '../config/seasonal';
 import { characters } from '../data/characters';
 import '../styles/global.css';
+
+const WinterOverlay = WINTER_ENABLED
+  ? (await import('../components/WinterOverlay.astro')).default
+  : null;
+const winterCss = WINTER_ENABLED
+  ? (await import('../styles/winter.css?inline')).default
+  : null;
 
 interface Props {
   title?: string;
@@ -95,6 +103,56 @@ const jsonLd = {
       })();
     </script>
 
+    {
+      WINTER_ENABLED && (
+        <script
+          is:inline
+          define:vars={{
+            __winterRange: WINTER_RANGE,
+            __winterKey: WINTER_STORAGE_KEY,
+          }}
+        >
+          (function () {
+            var root = document.documentElement;
+            var params = new URLSearchParams(window.location.search);
+            var override = params.get('winter');
+            var inSeason = false;
+
+            if (override === '1') {
+              inSeason = true;
+            } else if (override === '0') {
+              inSeason = false;
+            } else {
+              var now = new Date();
+              var m = now.getMonth() + 1;
+              var d = now.getDate();
+              var sm = __winterRange.startMonth;
+              var sd = __winterRange.startDay;
+              var em = __winterRange.endMonth;
+              var ed = __winterRange.endDay;
+              var afterStart = m > sm || (m === sm && d >= sd);
+              var beforeEnd = m < em || (m === em && d <= ed);
+              inSeason = sm > em ? afterStart || beforeEnd : afterStart && beforeEnd;
+            }
+
+            if (!inSeason) return;
+            root.classList.add('winter-season');
+
+            var disabledByUser = false;
+            try {
+              disabledByUser = localStorage.getItem(__winterKey) === 'off';
+            } catch (_) {
+              // Brak dostępu do storage — użyj domyślnego stanu (włączony w sezonie)
+            }
+
+            if (!disabledByUser) {
+              root.classList.add('theme-winter');
+            }
+          })();
+        </script>
+      )
+    }
+
     <!-- ═══════════════════════════════════════════════
          FAVICON
     ═══════════════════════════════════════════════ -->
@@ -162,10 +220,12 @@ const jsonLd = {
       href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=DM+Serif+Display:ital@0;1&display=swap"
       rel="stylesheet"
     />
+    {winterCss && <style is:inline set:html={winterCss} />}
   </head>
   <body>
     <a href="#main-content" class="skip-link">Przejdź do treści</a>
     <Navbar />
     <slot />
+    {WinterOverlay && <WinterOverlay />}
   </body>
 </html>
