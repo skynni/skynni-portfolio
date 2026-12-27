@@ -2,32 +2,34 @@
    DESIGN TOKENS
    =========================== */
 :root {
-  /* Colors */
-  --c-bg: #f7f6f3;
-  --c-bg-alt: #f0ede8;
-  --c-surface: #ffffff;
-  --c-border: rgba(0, 0, 0, 0.08);
-  --c-border-strong: rgba(0, 0, 0, 0.14);
+  color-scheme: light dark;
 
-  --c-ink-primary: #0f0f0f;
-  --c-ink-secondary: #3d3d3d;
-  --c-ink-muted: #595959;
-  --c-ink-subtle: #6e6e6e;
+  /* Colors */
+  --c-bg: light-dark(#f7f6f3, #0d0d0f);
+  --c-bg-alt: light-dark(#f0ede8, #131316);
+  --c-surface: light-dark(#ffffff, #1a1a1f);
+  --c-border: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.07));
+  --c-border-strong: light-dark(rgba(0, 0, 0, 0.14), rgba(255, 255, 255, 0.13));
+
+  --c-ink-primary: light-dark(#0f0f0f, #f0ede8);
+  --c-ink-secondary: light-dark(#3d3d3d, #c4bdb4);
+  --c-ink-muted: light-dark(#595959, #a39e98);
+  --c-ink-subtle: light-dark(#6e6e6e, #87837e);
 
   /* Accent — charcoal & warm off-white */
-  --c-accent: #1a1a1a;
-  --c-accent-hover: #333;
-  --c-accent-light: rgba(26, 26, 26, 0.07);
+  --c-accent: light-dark(#1a1a1a, #e8e2d9);
+  --c-accent-hover: light-dark(#333, #f7f6f3);
+  --c-accent-light: light-dark(rgba(26, 26, 26, 0.07), rgba(232, 226, 217, 0.09));
 
   /* Players */
-  --c-player-track: #e0dbd3;
-  --c-player-progress: #1a1a1a;
+  --c-player-track: light-dark(#e0dbd3, #2e2e35);
+  --c-player-progress: light-dark(#1a1a1a, #e8e2d9);
 
   /* Section alternate */
-  --c-muzyka-bg: #1a1a1a;
+  --c-muzyka-bg: light-dark(#1a1a1a, #080809);
   --c-muzyka-ink: #f7f6f3;
   --c-muzyka-muted: rgba(247, 246, 243, 0.72);
-  --c-muzyka-border: rgba(255, 255, 255, 0.1);
+  --c-muzyka-border: light-dark(rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.08));
 
   /* Typography */
   --font-body: 'Outfit', system-ui, sans-serif;
@@ -48,10 +50,18 @@
   --radius-pill: 999px;
 
   /* Shadow */
-  --shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.06), 0 2px 8px rgba(0, 0, 0, 0.04);
-  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.09), 0 1px 4px rgba(0, 0, 0, 0.05);
-  --shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.13), 0 2px 8px rgba(0, 0, 0, 0.06);
-  --shadow-card-hover: 0 20px 60px rgba(0, 0, 0, 0.16), 0 4px 12px rgba(0, 0, 0, 0.08);
+  --shadow-sm:
+    0 1px 4px light-dark(rgba(0, 0, 0, 0.06), rgba(0, 0, 0, 0.3)),
+    0 2px 8px light-dark(rgba(0, 0, 0, 0.04), rgba(0, 0, 0, 0.2));
+  --shadow-md:
+    0 4px 16px light-dark(rgba(0, 0, 0, 0.09), rgba(0, 0, 0, 0.4)),
+    0 1px 4px light-dark(rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.25));
+  --shadow-lg:
+    0 12px 40px light-dark(rgba(0, 0, 0, 0.13), rgba(0, 0, 0, 0.55)),
+    0 2px 8px light-dark(rgba(0, 0, 0, 0.06), rgba(0, 0, 0, 0.3));
+  --shadow-card-hover:
+    0 20px 60px light-dark(rgba(0, 0, 0, 0.16), rgba(0, 0, 0, 0.6)),
+    0 4px 12px light-dark(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.35));
 
   /* Transitions */
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -61,45 +71,12 @@
   --dur-slow: 500ms;
 }
 
-/* ===========================
-   DARK MODE TOKENS
-   =========================== */
-html.dark {
-  /* Backgrounds */
-  --c-bg: #0d0d0f;
-  --c-bg-alt: #131316;
-  --c-surface: #1a1a1f;
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+}
 
-  /* Borders */
-  --c-border: rgba(255, 255, 255, 0.07);
-  --c-border-strong: rgba(255, 255, 255, 0.13);
-
-  /* Ink */
-  --c-ink-primary: #f0ede8;
-  --c-ink-secondary: #c4bdb4;
-  --c-ink-muted: #a39e98;
-  --c-ink-subtle: #87837e;
-
-  /* Accent */
-  --c-accent: #e8e2d9;
-  --c-accent-hover: #f7f6f3;
-  --c-accent-light: rgba(232, 226, 217, 0.09);
-
-  /* Players */
-  --c-player-track: #2e2e35;
-  --c-player-progress: #e8e2d9;
-
-  /* Muzyka section — stays dark, slightly adjusted */
-  --c-muzyka-bg: #080809;
-  --c-muzyka-ink: #f7f6f3;
-  --c-muzyka-muted: rgba(247, 246, 243, 0.72);
-  --c-muzyka-border: rgba(255, 255, 255, 0.08);
-
-  /* Shadows — heavier in dark mode */
-  --shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.3), 0 2px 8px rgba(0, 0, 0, 0.2);
-  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.4), 0 1px 4px rgba(0, 0, 0, 0.25);
-  --shadow-lg: 0 12px 40px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.3);
-  --shadow-card-hover: 0 20px 60px rgba(0, 0, 0, 0.6), 0 4px 12px rgba(0, 0, 0, 0.35);
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+  color-scheme: light;
 }
 
 /* ===========================
@@ -213,7 +190,7 @@ ol {
   justify-content: space-between;
   padding: 0 var(--space-lg);
   height: 72px;
-  background: rgba(247, 246, 243, 0.82);
+  background: light-dark(rgba(247, 246, 243, 0.82), rgba(13, 13, 15, 0.82));
   backdrop-filter: blur(14px) saturate(160%);
   -webkit-backdrop-filter: blur(14px) saturate(160%);
   border-bottom: 1px solid var(--c-border);
@@ -222,16 +199,8 @@ ol {
     box-shadow var(--dur-med) var(--ease-out);
 }
 
-html.dark .nav {
-  background: rgba(13, 13, 15, 0.82);
-}
-
-html.dark .nav.scrolled {
-  background: rgba(13, 13, 15, 0.96);
-}
-
 .nav.scrolled {
-  background: rgba(247, 246, 243, 0.96);
+  background: light-dark(rgba(247, 246, 243, 0.96), rgba(13, 13, 15, 0.96));
   box-shadow: var(--shadow-sm);
 }
 
@@ -370,18 +339,11 @@ html.dark .nav.scrolled {
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(rgba(0, 0, 0, 0.07) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(0, 0, 0, 0.07) 1px, transparent 1px);
+    linear-gradient(light-dark(rgba(0, 0, 0, 0.07), rgba(255, 255, 255, 0.07)) 1px, transparent 1px),
+    linear-gradient(90deg, light-dark(rgba(0, 0, 0, 0.07), rgba(255, 255, 255, 0.07)) 1px, transparent 1px);
   background-size: 32px 32px;
   -webkit-mask-image: radial-gradient(ellipse 85% 85% at 50% 50%, black 30%, transparent 100%);
   mask-image: radial-gradient(ellipse 85% 85% at 50% 50%, black 30%, transparent 100%);
-}
-
-/* W ciemnym motywie — białe linie zamiast czarnych */
-html.dark .hero__bg-grid {
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
 }
 
 /* Noise texture overlay */
@@ -676,27 +638,15 @@ html.dark .hero__bg-grid {
 }
 
 .char-card__badge--fan {
-  background: rgba(124, 58, 237, 0.1);
-  color: #6d28d9;
-  border: 1px solid rgba(124, 58, 237, 0.2);
+  background: light-dark(rgba(124, 58, 237, 0.1), rgba(167, 139, 250, 0.16));
+  color: light-dark(#6d28d9, #c4b5fd);
+  border: 1px solid light-dark(rgba(124, 58, 237, 0.2), rgba(167, 139, 250, 0.32));
 }
 
 .char-card__badge--official {
-  background: rgba(5, 150, 105, 0.1);
-  color: #047857;
-  border: 1px solid rgba(5, 150, 105, 0.22);
-}
-
-html.dark .char-card__badge--fan {
-  background: rgba(167, 139, 250, 0.16);
-  color: #c4b5fd;
-  border-color: rgba(167, 139, 250, 0.32);
-}
-
-html.dark .char-card__badge--official {
-  background: rgba(52, 211, 153, 0.14);
-  color: #6ee7b7;
-  border-color: rgba(52, 211, 153, 0.3);
+  background: light-dark(rgba(5, 150, 105, 0.1), rgba(52, 211, 153, 0.14));
+  color: light-dark(#047857, #6ee7b7);
+  border: 1px solid light-dark(rgba(5, 150, 105, 0.22), rgba(52, 211, 153, 0.3));
 }
 
 .char-card__more-btn {
@@ -726,12 +676,8 @@ html.dark .char-card__badge--official {
 .char-card__more-btn:hover {
   background: var(--c-accent);
   border-color: var(--c-accent);
-  color: #fff;
+  color: light-dark(#fff, #1a1a1a);
   transform: translateY(-1px);
-}
-
-html.dark .char-card__more-btn:hover {
-  color: #1a1a1a;
 }
 
 .char-card__more-btn svg {
@@ -1188,12 +1134,7 @@ html.dark .char-card__more-btn:hover {
 .player__btn svg {
   width: 14px;
   height: 14px;
-  color: #fff;
-}
-
-/* W ciemnym motywie akcent jest kremowy — ikona musi być ciemna */
-html.dark .player__btn svg {
-  color: #0d0d0f;
+  color: light-dark(#fff, #0d0d0f);
 }
 
 .icon-play {
@@ -1511,20 +1452,14 @@ html.dark .player__btn svg {
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
 }
 
-/* Fiverr: invert glyph colors on hover */
-#social-fiverr:hover .fiverr-glyph {
-  fill: var(--c-accent);
+/* Fiverr: dostosowanie koloru glifu do motywu i stanu hover */
+#social-fiverr .fiverr-glyph {
+  fill: light-dark(white, #0d0d0f);
   transition: fill var(--dur-fast);
 }
 
-/* W ciemnym motywie koło Fiverr jest jasne — napis "fi" musi być ciemny */
-html.dark #social-fiverr .fiverr-glyph {
-  fill: #0d0d0f;
-}
-
-/* Na hover w dark mode: akcent jest kremowy, więc glyph też ciemny */
-html.dark #social-fiverr:hover .fiverr-glyph {
-  fill: #0d0d0f;
+#social-fiverr:hover .fiverr-glyph {
+  fill: light-dark(#1a1a1a, #0d0d0f);
 }
 
 .site-footer {
@@ -1939,7 +1874,7 @@ html.dark #social-fiverr:hover .fiverr-glyph {
     top: 72px;
     left: 0;
     right: 0;
-    background: rgba(247, 246, 243, 0.98);
+    background: light-dark(rgba(247, 246, 243, 0.98), rgba(13, 13, 15, 0.98));
     backdrop-filter: blur(14px);
     flex-direction: column;
     padding: var(--space-md);
@@ -1947,10 +1882,6 @@ html.dark #social-fiverr:hover .fiverr-glyph {
     border-bottom: 1px solid var(--c-border);
     box-shadow: var(--shadow-md);
     transition: background var(--dur-med) var(--ease-out);
-  }
-
-  html.dark .nav__links {
-    background: rgba(13, 13, 15, 0.98);
   }
 
   .nav__links.open {
@@ -2111,11 +2042,21 @@ html.dark #social-fiverr:hover .fiverr-glyph {
   display: block;
 }
 
-html.dark .theme-toggle .icon-sun {
+@media (prefers-color-scheme: dark) {
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-toggle .icon-sun {
+    display: block;
+  }
+
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-toggle .icon-moon {
+    display: none;
+  }
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-toggle .icon-sun {
   display: block;
 }
 
-html.dark .theme-toggle .icon-moon {
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-toggle .icon-moon {
   display: none;
 }
 

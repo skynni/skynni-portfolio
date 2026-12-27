@@ -408,8 +408,7 @@ import { socials } from '../data/socials';
       iframe.allowFullscreen = true;
 
       stopCurrentPlayer();
-      videoWrap!.innerHTML = '';
-      videoWrap!.appendChild(iframe);
+      videoWrap!.replaceChildren(iframe);
       return iframe;
     }
 

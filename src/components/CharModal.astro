@@ -383,22 +383,21 @@ const { characters } = Astro.props;
   }
 
   function renderVideos(videos: VideoClip[] | undefined, badge: 'fan' | 'official', charName: string) {
-    videosCont.innerHTML = '';
     videosSec.querySelector('.char-modal__audio-track-note')?.remove();
 
     if (!videos || videos.length === 0) {
+      videosCont.replaceChildren();
       videosSec.style.display = 'none';
       return;
     }
 
     videosSec.style.display = '';
-    for (const video of videos) {
-      const item =
-        video.type === 'youtube'
-          ? makeYouTubeItem(video.id, charName, video.label)
-          : makeTikTokItem(video.id, charName, video.label);
-      videosCont.appendChild(item);
-    }
+    const items = videos.map((video) =>
+      video.type === 'youtube'
+        ? makeYouTubeItem(video.id, charName, video.label)
+        : makeTikTokItem(video.id, charName, video.label)
+    );
+    videosCont.replaceChildren(...items);
 
     if (badge !== 'official') return;
 

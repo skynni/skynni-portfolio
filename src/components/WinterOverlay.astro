@@ -121,7 +121,16 @@
   function initWinterSnow(canvas: HTMLCanvasElement, context: CanvasRenderingContext2D) {
     const mobileQuery = window.matchMedia('(max-width: 768px)');
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    const schemeMeta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
     const muzykaEl = document.getElementById('muzyka');
+
+    function resolveIsDark(): boolean {
+      const content = schemeMeta?.getAttribute('content');
+      if (content === 'dark') return true;
+      if (content === 'light') return false;
+      return darkQuery.matches;
+    }
 
     let lightSprites: HTMLCanvasElement[] | null = null;
     let darkSprites: HTMLCanvasElement[] | null = null;
@@ -132,13 +141,15 @@
     let boundsRafId: number | null = null;
     let resizeRafId: number | null = null;
     let lastTime = 0;
-    let isDark = document.documentElement.classList.contains('dark');
+    let isDark = resolveIsDark();
     let muzykaTop = Infinity;
     let muzykaBottom = -Infinity;
 
-    const themeObserver = new MutationObserver(() => {
-      isDark = document.documentElement.classList.contains('dark');
-    });
+    function syncDarkState() {
+      isDark = resolveIsDark();
+    }
+
+    const themeObserver = new MutationObserver(syncDarkState);
 
     function shouldAnimate(): boolean {
       return (
@@ -254,11 +265,14 @@
     function start() {
       if (rafId !== null || !shouldAnimate()) return;
       ensureSprites();
-      isDark = document.documentElement.classList.contains('dark');
-      themeObserver.observe(document.documentElement, {
-        attributes: true,
-        attributeFilter: ['class'],
-      });
+      syncDarkState();
+      if (schemeMeta) {
+        themeObserver.observe(schemeMeta, {
+          attributes: true,
+          attributeFilter: ['content'],
+        });
+      }
+      darkQuery.addEventListener('change', syncDarkState);
       resize();
       lastTime = performance.now();
       rafId = requestAnimationFrame(drawFrame);
@@ -279,6 +293,7 @@
         resizeRafId = null;
       }
       themeObserver.disconnect();
+      darkQuery.removeEventListener('change', syncDarkState);
       context.clearRect(0, 0, width, height);
     }
 

@@ -84,6 +84,7 @@ const jsonLd = {
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
+    <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#f7f6f3" />
 
     <!-- ═══════════════════════════════════════════════
@@ -91,15 +92,21 @@ const jsonLd = {
     ═══════════════════════════════════════════════ -->
     <script is:inline>
       (function () {
+        var stored = null;
         try {
-          if (localStorage.getItem('theme') === 'dark') {
-            document.documentElement.classList.add('dark');
-            const themeMeta = document.querySelector('meta[name="theme-color"]');
-            if (themeMeta) themeMeta.setAttribute('content', '#0d0d0f');
-          }
+          stored = localStorage.getItem('theme');
         } catch (_) {
-          // Brak dostępu do storage — pozostań przy motywie domyślnym (jasny)
+          // Brak dostępu do storage — pozostań przy preferencji systemowej
         }
+        var scheme = stored === 'light' || stored === 'dark' ? stored : 'light dark';
+        var schemeMeta = document.querySelector('meta[name="color-scheme"]');
+        if (schemeMeta) schemeMeta.setAttribute('content', scheme);
+
+        var isDark =
+          scheme === 'dark' ||
+          (scheme === 'light dark' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        var themeMeta = document.querySelector('meta[name="theme-color"]');
+        if (themeMeta) themeMeta.setAttribute('content', isDark ? '#0d0d0f' : '#f7f6f3');
       })();
     </script>
 
